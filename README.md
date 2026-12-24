@@ -1,5 +1,7 @@
 # UCAN Receipt Loop
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Status: draft v0](https://img.shields.io/badge/status-draft%20v0-lightgrey.svg)
+
 > **Status: spec-first scaffold (draft v0). There is no implementation in this repository yet.**
 > This repository currently holds a README, a specification outline, a JSON Schema, three hand-authored synthetic example vectors and a small validator. There is no varsig codec, no receipt verifier, no interop runner and no Filecoin Pay reference flow here yet. Milestones 1–4 below build them.
 
@@ -120,6 +122,25 @@ RESULT: PASS — 3/3 vectors, 42/42 checks
 ```
 
 The three examples show the model end to end: a valid capped delegation with observed settlement (`VERIFIED`), an invocation one minor unit over the cap refused before execution (`REFUSED`), and an expired delegation whose refusal was not recorded (`UNKNOWN`). Details: [`vectors/README.md`](vectors/README.md).
+
+---
+
+## Related public work (2026-12-24)
+
+Public repositories from the same author that this proposal's milestones build on. They are separate projects; nothing in this repository imports them.
+
+| Repository | What it is | State on 2026-12-24 |
+|---|---|---|
+| [`verification-core`](https://github.com/minikwave/verification-core) | Deterministic verification of agent tool results (PASSED / FAILED / NEEDS_ATTENTION), 104 pinned evaluations | v0.2.0 |
+| [`x402-evidence-check`](https://github.com/minikwave/x402-evidence-check) | Read-only check that matches an x402 payment to an on-chain Base USDC transfer | v0.1.0, [public demo](https://x402-evidence-check-production.up.railway.app) |
+| [`arc-evidence-check`](https://github.com/minikwave/arc-evidence-check) | Read-only USDC settlement evidence check for Arc (ERC-20 + EIP-7708 emitter pairing, five-state model) | v0.1.0, [public demo](https://arc-evidence-check-demo-staging.up.railway.app) |
+| [`stablecoin-settlement-conformance`](https://github.com/minikwave/stablecoin-settlement-conformance) | Per-merchant payout-close conformance corpus (47 expected reports; 18 must-reject inputs), reference oracle and runner | public |
+| [`softledger-mcp`](https://github.com/minikwave/softledger-mcp) | Read-only MCP server tracing partial refunds to payout batches and exporting a SHA-256 audit pack | v0.1.0 |
+| [`payment-evidence-spec`](https://github.com/minikwave/payment-evidence-spec) | JSON schema for payment evidence | public |
+| [`receipt-lab`](https://github.com/minikwave/receipt-lab) | Compares two payment evidence policies on 52 synthetic scenarios | [live](https://receipt-lab-production.up.railway.app/) |
+| [`wave-research-funding-gaps`](https://github.com/minikwave/wave-research-funding-gaps) | Replication package for *Read the Contract First: The Interest Term Behind Funding Gaps Between Perpetual Venues* | v1.0.0 |
+
+The five-state `evidenceStatus` vocabulary in this scaffold (`VERIFIED` / `PENDING` / `STALE` / `UNKNOWN` / `REFUSED`) is the same one used in `arc-evidence-check`; `x402-evidence-check` keeps the same `reason` names (`ok`, `transfer_mismatch`, `tx_not_success`, `pending_or_unknown`, …).
 
 ---
 
