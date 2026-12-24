@@ -127,7 +127,7 @@ The three examples show the model end to end: a valid capped delegation with obs
 
 ## Related public work (2026-12-24)
 
-Public repositories from the same author that this proposal's milestones build on. They are separate projects; nothing in this repository imports them.
+Public repositories from the same author, listed in this proposal as relevant public work. They are separate projects; nothing in this repository imports them.
 
 | Repository | What it is | State on 2026-12-24 |
 |---|---|---|
