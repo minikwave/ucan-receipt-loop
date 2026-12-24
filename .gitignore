@@ -1,0 +1,16 @@
+# local / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# node (M1 package will live here later)
+node_modules/
+dist/
+coverage/

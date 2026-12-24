@@ -1,0 +1,121 @@
+{
+  "vectorId": "URL-VC-001",
+  "schemaVersion": "0.1.0-draft",
+  "synthetic": true,
+  "category": "expiry-boundary",
+  "title": "Expired delegation presented after exp: refused before execution, no observation, evidence UNKNOWN",
+  "description": "The same 7-day delegation chain (exp 2027-01-10T00:00:00Z) is used on 2027-01-11T00:00:00Z, one day after expiry. The service refuses before execution with ruleId EXPIRED. Nothing was executed and no settlement observation exists, and this stateless check keeps no refusal record. Expected: decision REFUSED, evidenceStatus UNKNOWN, fundsMoved false.",
+  "specRefs": [
+    "ucan-wg/delegation@1.0.0 — Delegation Payload: exp (Expiration UTC Unix Timestamp in seconds) (pending pin)",
+    "ucan-wg/invocation@0.1.1 §8 Receipt: expiry and invocation-window interaction (pending pin)",
+    "docs/SPEC-OUTLINE.md §3.5 (five-state evidence model, row 7), §5.3 (refusal cases)"
+  ],
+  "context": {
+    "now": "2027-01-11T00:00:00Z",
+    "network": "filecoin-calibration",
+    "chainId": 314159,
+    "asset": "USDFC",
+    "assetDecimals": 18,
+    "trustedRoots": [
+      "did:example:owner"
+    ],
+    "domain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": null
+    }
+  },
+  "delegationChain": [
+    {
+      "type": "ucan/dlg@1.0.0",
+      "cid": "cid:example:dlg-0001",
+      "iss": "did:example:owner",
+      "aud": "did:example:agent",
+      "sub": "did:example:owner",
+      "cmd": "/filecoin-pay/usdfc/spend",
+      "pol": [
+        ["==", ".asset", "USDFC"],
+        ["==", ".network", "filecoin-calibration"]
+      ],
+      "limits": {
+        "asset": "USDFC",
+        "maxAmountMinor": "2000000000000000000",
+        "windowSeconds": 604800,
+        "network": "filecoin-calibration"
+      },
+      "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303031",
+      "nbf": 1798934400,
+      "exp": 1799539200,
+      "prf": [],
+      "signature": null
+    },
+    {
+      "type": "ucan/dlg@1.0.0",
+      "cid": "cid:example:dlg-0002",
+      "iss": "did:example:agent",
+      "aud": "did:example:pay-service",
+      "sub": "did:example:owner",
+      "cmd": "/filecoin-pay/usdfc/spend",
+      "pol": [
+        ["==", ".asset", "USDFC"],
+        ["==", ".network", "filecoin-calibration"]
+      ],
+      "limits": {
+        "asset": "USDFC",
+        "maxAmountMinor": "2000000000000000000",
+        "windowSeconds": 604800,
+        "network": "filecoin-calibration"
+      },
+      "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032",
+      "nbf": 1798934400,
+      "exp": 1799539200,
+      "prf": [
+        "cid:example:dlg-0001"
+      ],
+      "signature": null
+    }
+  ],
+  "invocation": {
+    "v": "0.1.1",
+    "run": {
+      "on": "urn:ucan-receipt-loop:example:filecoin-pay",
+      "call": "/usdfc/spend",
+      "input": {
+        "asset": "USDFC",
+        "amountMinor": "500000000000000000",
+        "payee": "did:example:storage-provider",
+        "network": "filecoin-calibration"
+      },
+      "nnc": "0x73796e7468657469632d696e762d6e6f6e63652d30303033"
+    },
+    "auth": {
+      "scope": [
+        "cid:example:task-0003"
+      ],
+      "signature": null
+    },
+    "meta": {},
+    "prf": [
+      "cid:example:dlg-0002",
+      "cid:example:dlg-0001"
+    ]
+  },
+  "settlementObservation": {
+    "state": "not_observed",
+    "source": null,
+    "observedAt": null,
+    "asset": null,
+    "amountMinor": null,
+    "anchor": null
+  },
+  "refusalRecord": null,
+  "expected": {
+    "decision": "REFUSED",
+    "ruleId": "EXPIRED",
+    "evidenceStatus": "UNKNOWN",
+    "fundsMoved": false,
+    "rationale": "context.now (1799625600) is after the delegations' exp (1799539200 = 2027-01-10T00:00:00Z), so the chain is expired and the invocation is refused before execution (ruleId EXPIRED). Because the refusal was not recorded (refusalRecord is null) and no settlement exists (settlement.state not_observed), the evidence status falls to row 7 of the precedence table: UNKNOWN. UNKNOWN is not a yes: nothing may be treated as settled, and no funds moved."
+  },
+  "notes": "SYNTHETIC EXAMPLE — no real key, signature or transaction. This vector deliberately models the stateless expired check (no refusal record written): the authorization verdict is a deterministic refusal (EXPIRED) while payment evidence is UNKNOWN. With a signed refusal record present the same case maps to REFUSED by row 6 (over-limit-refused-example.json shows that path); the expiry boundary itself (exp == now, NOT_YET_VALID, clock skew) is specified in M3 category V-C."
+}

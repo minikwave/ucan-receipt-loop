@@ -1,0 +1,130 @@
+{
+  "vectorId": "URL-VA-001",
+  "schemaVersion": "0.1.0-draft",
+  "synthetic": true,
+  "category": "valid-chain",
+  "title": "Valid 7-day capped USDFC delegation, invocation within cap, settlement observed",
+  "description": "Owner -> agent -> pay-service delegation chain for a 7-day spend cap of 2 USDFC on Filecoin Pay (18-decimal minor units, placeholder). The agent invokes the service for 0.5 USDFC; the invocation is inside the cap and the delegation window; an independent settlement observation is recorded against a synthetic transaction. Expected: decision VALID, evidenceStatus VERIFIED.",
+  "specRefs": [
+    "ucan-wg/delegation@1.0.0 — Delegation Payload, Capability, Command, Policy (pending pin)",
+    "ucan-wg/invocation@0.1.1 §5 Invocation (run, auth, prf) and §8 Receipt (ran, prf, s) (pending pin)",
+    "ucan-wg/spec@1.0.0 — Roles: Owner, Issuer, Audience, Invoker, Executor (pending pin)",
+    "docs/SPEC-OUTLINE.md §2 (M1), §3 (M2), §5 (M4)"
+  ],
+  "context": {
+    "now": "2027-01-05T12:00:00Z",
+    "network": "filecoin-calibration",
+    "chainId": 314159,
+    "asset": "USDFC",
+    "assetDecimals": 18,
+    "trustedRoots": [
+      "did:example:owner"
+    ],
+    "domain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": null
+    }
+  },
+  "delegationChain": [
+    {
+      "type": "ucan/dlg@1.0.0",
+      "cid": "cid:example:dlg-0001",
+      "iss": "did:example:owner",
+      "aud": "did:example:agent",
+      "sub": "did:example:owner",
+      "cmd": "/filecoin-pay/usdfc/spend",
+      "pol": [
+        ["==", ".asset", "USDFC"],
+        ["==", ".network", "filecoin-calibration"]
+      ],
+      "limits": {
+        "asset": "USDFC",
+        "maxAmountMinor": "2000000000000000000",
+        "windowSeconds": 604800,
+        "network": "filecoin-calibration"
+      },
+      "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303031",
+      "nbf": 1798934400,
+      "exp": 1799539200,
+      "prf": [],
+      "signature": null
+    },
+    {
+      "type": "ucan/dlg@1.0.0",
+      "cid": "cid:example:dlg-0002",
+      "iss": "did:example:agent",
+      "aud": "did:example:pay-service",
+      "sub": "did:example:owner",
+      "cmd": "/filecoin-pay/usdfc/spend",
+      "pol": [
+        ["==", ".asset", "USDFC"],
+        ["==", ".network", "filecoin-calibration"]
+      ],
+      "limits": {
+        "asset": "USDFC",
+        "maxAmountMinor": "2000000000000000000",
+        "windowSeconds": 604800,
+        "network": "filecoin-calibration"
+      },
+      "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032",
+      "nbf": 1798934400,
+      "exp": 1799539200,
+      "prf": [
+        "cid:example:dlg-0001"
+      ],
+      "signature": null
+    }
+  ],
+  "invocation": {
+    "v": "0.1.1",
+    "run": {
+      "on": "urn:ucan-receipt-loop:example:filecoin-pay",
+      "call": "/usdfc/spend",
+      "input": {
+        "asset": "USDFC",
+        "amountMinor": "500000000000000000",
+        "payee": "did:example:storage-provider",
+        "network": "filecoin-calibration"
+      },
+      "nnc": "0x73796e7468657469632d696e762d6e6f6e63652d30303031"
+    },
+    "auth": {
+      "scope": [
+        "cid:example:task-0001"
+      ],
+      "signature": null
+    },
+    "meta": {},
+    "prf": [
+      "cid:example:dlg-0002",
+      "cid:example:dlg-0001"
+    ]
+  },
+  "settlementObservation": {
+    "state": "observed",
+    "source": {
+      "network": "filecoin-calibration",
+      "txHash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "logIndex": 3,
+      "filecoinPayRecord": null
+    },
+    "observedAt": "2027-01-05T12:00:30Z",
+    "asset": "USDFC",
+    "amountMinor": "500000000000000000",
+    "anchor": {
+      "blockNumber": 1234567,
+      "canonical": true
+    }
+  },
+  "refusalRecord": null,
+  "expected": {
+    "decision": "VALID",
+    "ruleId": "OK",
+    "evidenceStatus": "VERIFIED",
+    "fundsMoved": true,
+    "rationale": "Both delegations are inside [nbf, exp] at context.now and the chain attenuates without widening (same cmd, sub, limits; D2.exp == D1.exp; D2.prf links to D1). The invocation is addressed to the outermost proof's aud (did:example:pay-service), its amountMinor 500000000000000000 is within maxAmountMinor 2000000000000000000, and an independent settlement observation exists with a canonical block anchor and a matching asset and amount -> VERIFIED."
+  },
+  "notes": "SYNTHETIC EXAMPLE — no real key, signature or transaction. Placeholder values: did:example DIDs, cid:example links, txHash 0xa1..a1, blockNumber 1234567, USDFC decimals 18, chainId 314159. The signature fields are null on purpose: no cryptographic signature is fabricated. Field mapping for the chain: invoker = D2.iss (did:example:agent), executor = D2.aud (did:example:pay-service), matching ucan-wg/invocation@0.1.1 §5.2.4 (outermost proof iss = invoker, aud = executor)."
+}
