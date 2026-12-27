@@ -1,0 +1,33 @@
+{
+  "name": "ucan-varsig-eip712",
+  "version": "0.0.1-m1.dev",
+  "private": true,
+  "description": "EIP-712 varsig codec for UCAN delegations (ucan-wg/delegation v1.0.0) — M1 work in progress",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "ucan-varsig": "bin/ucan-varsig.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc -p .",
+    "gen:vectors": "node scripts/gen-vectors.ts",
+    "validate:examples": "python3 scripts/validate-vectors.py"
+  },
+  "dependencies": {
+    "@ipld/dag-cbor": "11.0.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "multiformats": "14.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

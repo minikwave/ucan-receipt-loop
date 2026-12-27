@@ -1,0 +1,203 @@
+// Deterministic verifier: one state per call (SPEC-OUTLINE §2.5) plus the delegation-level time and
+// audience checks needed by the M1 vectors (rule ids aligned with §3.7: EXPIRED, AUDIENCE_MISMATCH).
+import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { keccak, toHex0x, equalBytes, concatBytes, fromHex } from './bytes.ts';
+import { digest, type TypedData } from './eip712.ts';
+import {
+  DELEGATION_TYPES,
+  VARSIG_EIP712_SECP256K1,
+  MalformedError,
+  decodeEnvelope,
+  envelopeCid,
+  payloadToMessage,
+  domainRecord,
+  limitsOf,
+  type DelegationPayload,
+  type Domain,
+} from './delegation.ts';
+
+export type State =
+  | 'valid'
+  | 'signature_mismatch'
+  | 'payload_mismatch'
+  | 'domain_mismatch'
+  | 'malformed'
+  | 'expired'
+  | 'not_yet_valid'
+  | 'audience_mismatch';
+
+export const STATES: readonly State[] = [
+  'valid',
+  'signature_mismatch',
+  'payload_mismatch',
+  'domain_mismatch',
+  'malformed',
+  'expired',
+  'not_yet_valid',
+  'audience_mismatch',
+];
+
+export interface VerifyContext {
+  /** Unix seconds. Required for the time checks. */
+  now: number;
+  expectedDomain: Domain;
+  /** DID of the service evaluating the delegation; omitted = audience not checked. */
+  expectedAudience?: string;
+}
+
+export interface VerifyInput {
+  envelope: Uint8Array;
+  /** The typed data the wallet displayed and signed. Omitted = derived from the payload. */
+  typedData?: TypedData;
+}
+
+export interface VerifyResult {
+  state: State;
+  reason: string;
+  cid?: string;
+  digest?: string;
+  issuerAddress?: string;
+  recoveredAddress?: string;
+  display?: { issuer: string; audience: string; subject: string | null; command: string; notBefore: number | null; expiry: number | null; limit: string | null };
+}
+
+const N = secp256k1.Point.CURVE().n;
+
+// ---- did:pkh (CAIP-10) issuer <-> EVM address -------------------------------------------------
+
+/** did:pkh:eip155:<chainId>:<0x address>  ->  lowercase address, or null if not that form. */
+export function addressFromDid(did: string): string | null {
+  const m = /^did:pkh:eip155:(\d+):(0x[0-9a-fA-F]{40})$/.exec(did);
+  return m ? m[2]!.toLowerCase() : null;
+}
+
+export function addressFromPublicKey(uncompressed: Uint8Array): string {
+  return toHex0x(keccak(uncompressed.subarray(1)).subarray(12));
+}
+
+export function didForAddress(address: string, chainId: number): string {
+  return `did:pkh:eip155:${chainId}:${address.toLowerCase()}`;
+}
+
+// ---- signing (used by the vector generator and tests; synthetic keys only) ---------------------
+
+/** Ethereum-style 65-byte r ‖ s ‖ v (v = 27/28), low-S. */
+export function signDigest(d: Uint8Array, secretKey: Uint8Array): Uint8Array {
+  const rec = secp256k1.sign(d, secretKey, { prehash: false, format: 'recovered' }); // [recovery, r, s]
+  return concatBytes(rec.subarray(1, 65), Uint8Array.from([27 + rec[0]!]));
+}
+
+function recoverAddress(d: Uint8Array, sig65: Uint8Array): { address: string } | { error: string } {
+  if (sig65.length !== 65) return { error: `signature must be 65 bytes, got ${sig65.length}` };
+  const v = sig65[64]!;
+  if (v !== 27 && v !== 28) return { error: `invalid v=${v}` };
+  const s = BigInt(toHex0x(sig65.subarray(32, 64)));
+  if (s === 0n || s > N / 2n) return { error: 'non-canonical (high-S) signature' };
+  try {
+    const rec = concatBytes(Uint8Array.from([v - 27]), sig65.subarray(0, 64));
+    const pub = secp256k1.recoverPublicKey(rec, d, { prehash: false });
+    const uncompressed = secp256k1.Point.fromBytes(pub).toBytes(false);
+    return { address: addressFromPublicKey(uncompressed) };
+  } catch (e) {
+    return { error: `recovery failed: ${(e as Error).message}` };
+  }
+}
+
+function sameDomain(a: Record<string, unknown>, b: Record<string, unknown>): string | null {
+  for (const k of ['name', 'version', 'chainId', 'verifyingContract']) {
+    const x = String(a[k]).toLowerCase();
+    const y = String(b[k]).toLowerCase();
+    if (x !== y) return k;
+  }
+  if (Object.keys(a).length !== 4) return 'extra/missing domain fields';
+  return null;
+}
+
+function sameTypes(t: TypedData['types']): boolean {
+  return JSON.stringify(t) === JSON.stringify(DELEGATION_TYPES);
+}
+
+function display(p: DelegationPayload): VerifyResult['display'] {
+  const l = limitsOf(p);
+  return {
+    issuer: p.iss,
+    audience: p.aud,
+    subject: p.sub,
+    command: p.cmd,
+    notBefore: p.nbf ?? null,
+    expiry: p.exp,
+    limit: l ? `${l.maxAmountMinor} ${l.asset} (minor units) on ${l.network} / ${l.windowSeconds}s` : null,
+  };
+}
+
+/**
+ * Check order (first failure wins, so the state is deterministic):
+ *   malformed -> domain_mismatch -> payload_mismatch -> signature_mismatch -> expired / not_yet_valid -> audience_mismatch
+ */
+export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
+  let env;
+  try {
+    env = decodeEnvelope(input.envelope);
+  } catch (e) {
+    if (e instanceof MalformedError) return { state: 'malformed', reason: e.message };
+    throw e;
+  }
+  const cid = envelopeCid(input.envelope);
+  if (!equalBytes(env.header, VARSIG_EIP712_SECP256K1)) {
+    return { state: 'malformed', reason: 'unexpected varsig header (expected EIP-712 secp256k1 profile)', cid };
+  }
+  const p = env.payload;
+  const expectedMsg = payloadToMessage(p);
+  const td: TypedData = input.typedData ?? {
+    types: DELEGATION_TYPES,
+    primaryType: 'UcanDelegation',
+    domain: domainRecord(ctx.expectedDomain),
+    message: expectedMsg,
+  };
+  if (td.primaryType !== 'UcanDelegation' || !sameTypes(td.types)) {
+    return { state: 'malformed', reason: 'typed data does not use the UcanDelegation schema', cid };
+  }
+  const dk = sameDomain(td.domain, domainRecord(ctx.expectedDomain));
+  if (dk) return { state: 'domain_mismatch', reason: `EIP-712 domain field differs: ${dk}`, cid };
+
+  // What-you-see-is-what-you-sign: every displayed scalar must equal the value recomputed from the payload.
+  const diff = Object.keys(expectedMsg).filter(
+    (k) => JSON.stringify(normalise(td.message[k])) !== JSON.stringify(normalise(expectedMsg[k])),
+  );
+  const extra = Object.keys(td.message).filter((k) => !(k in expectedMsg));
+  if (diff.length || extra.length) {
+    return { state: 'payload_mismatch', reason: `typed data differs from decoded payload: ${[...diff, ...extra].join(', ')}`, cid };
+  }
+
+  let d: Uint8Array;
+  try {
+    d = digest(td);
+  } catch (e) {
+    return { state: 'malformed', reason: `typed data cannot be encoded: ${(e as Error).message}`, cid };
+  }
+  const digestHex = toHex0x(d);
+  const issuerAddress = addressFromDid(p.iss);
+  if (!issuerAddress) return { state: 'malformed', reason: 'iss is not a did:pkh:eip155 address DID', cid, digest: digestHex };
+  const rec = recoverAddress(d, env.signature);
+  if ('error' in rec) return { state: 'signature_mismatch', reason: rec.error, cid, digest: digestHex, issuerAddress };
+  if (rec.address !== issuerAddress) {
+    return { state: 'signature_mismatch', reason: 'recovered signer is not the issuer', cid, digest: digestHex, issuerAddress, recoveredAddress: rec.address };
+  }
+  const base = { cid, digest: digestHex, issuerAddress, recoveredAddress: rec.address, display: display(p) };
+
+  // Time bounds: valid on [nbf, exp). exp is treated as EXCLUSIVE (our reading; gap G-11).
+  if (p.exp !== null && ctx.now >= p.exp) return { state: 'expired', reason: `now ${ctx.now} >= exp ${p.exp}`, ...base };
+  if (p.nbf !== undefined && ctx.now < p.nbf) return { state: 'not_yet_valid', reason: `now ${ctx.now} < nbf ${p.nbf}`, ...base };
+  if (ctx.expectedAudience !== undefined && p.aud !== ctx.expectedAudience) {
+    return { state: 'audience_mismatch', reason: `aud ${p.aud} != expected ${ctx.expectedAudience}`, ...base };
+  }
+  return { state: 'valid', reason: 'signature recovers the issuer; typed data matches payload; domain and time bounds ok', ...base };
+}
+
+function normalise(v: unknown): unknown {
+  if (typeof v === 'number' || typeof v === 'bigint') return String(v);
+  if (typeof v === 'string' && /^0x[0-9a-fA-F]*$/.test(v)) return v.toLowerCase();
+  return v;
+}
+
+export { fromHex };
