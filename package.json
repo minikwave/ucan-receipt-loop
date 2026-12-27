@@ -2,23 +2,40 @@
   "name": "ucan-varsig-eip712",
   "version": "0.0.1-m1.dev",
   "private": true,
-  "description": "EIP-712 varsig codec for UCAN delegations (ucan-wg/delegation v1.0.0) — M1 work in progress",
+  "description": "EIP-712 varsig codec for UCAN delegations (ucan-wg/delegation v1.0.0) and invocations (ucan-wg/invocation v1.0.0) \u2014 M1 work in progress",
   "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "ucan-varsig": "bin/ucan-varsig.js"
   },
-  "exports": {
-    ".": "./src/index.ts"
-  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "SPEC.md",
+    "LICENSE"
+  ],
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/postbuild.mjs",
+    "pretest": "npm run build",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc -p .",
-    "gen:vectors": "node scripts/gen-vectors.ts",
-    "validate:examples": "python3 scripts/validate-vectors.py"
+    "prepack": "npm run build",
+    "gen:vectors": "node scripts/gen-vectors.ts && node scripts/gen-webauthn-vectors.ts && node scripts/gen-interop-vectors.ts && node scripts/gen-invocation-vectors.ts",
+    "validate:examples": "python3 scripts/validate-vectors.py",
+    "smoke:pack": "node scripts/smoke-pack.ts"
   },
   "dependencies": {
     "@ipld/dag-cbor": "11.0.0",

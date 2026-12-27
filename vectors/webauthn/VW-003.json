@@ -93,10 +93,6 @@
           {
             "name": "nonce",
             "type": "string"
-          },
-          {
-            "name": "prf",
-            "type": "string[]"
           }
         ]
       },
@@ -120,8 +116,7 @@
         "windowSeconds": 604800,
         "nbf": 1798934400,
         "exp": 1799539200,
-        "nonce": "0x73796e7468657469632d776562617574686e2d6e6f6e63652d30303031",
-        "prf": []
+        "nonce": "0x73796e7468657469632d776562617574686e2d6e6f6e63652d30303031"
       }
     },
     "authenticatorData": "0xf34f7fb99d0c0e35e4dcd9e337700bbc66bbc64ead5e3f674968feac210344550500000001",
@@ -131,6 +126,6 @@
   },
   "expected": {
     "state": "payload_mismatch",
-    "digest": "0x004812b456cf87bb2cd5f646aafb0aa8f629711be6d76717ef4e6f33eb5bc752"
+    "digest": "0x3823f507338ed0419c38570ee4fc59e5be44d2ab503e3b4426fa517dcae7dc69"
   }
 }

@@ -47,7 +47,7 @@ const EXP = 1799539200; // 2027-01-10T00:00:00Z (7 days)
 const NOW = 1799150400; // 2027-01-05T12:00:00Z
 
 const REFS = [
-  'ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pending pin)',
+  'ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pinned ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816)',
   'EIP-712 — typed structured data hashing and signing',
   'docs/SPEC-OUTLINE.md §2.2 (UcanDelegation), §2.3 (payload commitment), §2.5 (states)',
 ];

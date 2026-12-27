@@ -5,7 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { verify } from './verify.ts';
 import { decodeEnvelope, toTypedData, roundTrip } from './delegation.ts';
-import { vectorToInputs, checkVectorShape, type EipVector } from './vector.ts';
+import { vectorToInputs, checkVectorShape, isInvocationVector, vectorToInvocationInputs, type EipVector } from './vector.ts';
+import { verifyInvocation } from './verify-invocation.ts';
+import { decodeInvocationEnvelope, invocationTypedData, invocationRoundTrip } from './invocation.ts';
+import { envelopeCid } from './delegation.ts';
 import { fromHex } from './bytes.ts';
 
 const USAGE = 'usage: ucan-varsig <verify|show-typed-data|round-trip> <file.json>';
@@ -27,6 +30,7 @@ export function main(argv: string[]): number {
     console.error('file must contain input.envelope and context.expectedDomain');
     return 1;
   }
+  if (isInvocationVector(v)) return invocationCmd(cmd, file, v);
   const { input, ctx } = vectorToInputs(v);
   switch (cmd) {
     case 'verify': {
@@ -48,6 +52,36 @@ export function main(argv: string[]): number {
     }
     case 'round-trip': {
       const r = roundTrip(input.envelope, ctx.expectedDomain);
+      console.log(JSON.stringify(r, null, 2));
+      return r.sameCid ? 0 : 2;
+    }
+    default:
+      console.error(USAGE);
+      return 1;
+  }
+}
+
+// Invocation files: { context: {now, expectedDomain, expectedExecutor?}, input: {envelope, typedData?, proofs: {cid: 0xhex}} }
+function invocationCmd(cmd: string, file: string, v: Parameters<typeof vectorToInvocationInputs>[0]): number {
+  const { input, ctx } = vectorToInvocationInputs(v);
+  switch (cmd) {
+    case 'verify': {
+      const r = verifyInvocation(input, ctx);
+      const out: Record<string, unknown> = { file, kind: 'invocation', ...r };
+      if (v.vectorId) {
+        out.expectedState = v.expected?.state;
+        out.matchesExpected = v.expected?.state === r.state;
+      }
+      console.log(JSON.stringify(out, null, 2));
+      return r.state === 'valid' ? 0 : 2;
+    }
+    case 'show-typed-data': {
+      const env = decodeInvocationEnvelope(input.envelope);
+      console.log(JSON.stringify(invocationTypedData(env.payload, ctx.expectedDomain), null, 2));
+      return 0;
+    }
+    case 'round-trip': {
+      const r = invocationRoundTrip(input.envelope, ctx.expectedDomain, envelopeCid);
       console.log(JSON.stringify(r, null, 2));
       return r.sameCid ? 0 : 2;
     }

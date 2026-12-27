@@ -34,3 +34,13 @@ test('ucan-varsig show-typed-data and round-trip', () => {
   assert.equal(rt.status, 0);
   assert.equal(JSON.parse(rt.stdout).sameCid, true);
 });
+
+test('ucan-varsig verify: invocation vectors (valid -> 0, broken chain -> 2)', () => {
+  const ok = run('verify', join(ROOT, 'vectors/invocation/VN-001.json'));
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).kind, 'invocation');
+  const bad = run('verify', join(ROOT, 'vectors/invocation/VN-006.json'));
+  assert.equal(bad.status, 2);
+  assert.equal(JSON.parse(bad.stdout).state, 'chain_broken');
+  assert.equal(run('round-trip', join(ROOT, 'vectors/invocation/VN-002.json')).status, 0);
+});

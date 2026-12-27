@@ -26,7 +26,7 @@ test('EIP-712 reference: key keccak256("cow") signs the Mail digest to the publi
 test('UcanDelegation encodeType matches SPEC-OUTLINE §2.2 field order', () => {
   assert.equal(
     encodeType('UcanDelegation', DELEGATION_TYPES),
-    'UcanDelegation(bytes32 payloadHash,string iss,string aud,string sub,string cmd,bytes32 policyHash,string asset,string network,uint256 maxAmountMinor,uint64 windowSeconds,uint64 nbf,uint64 exp,string nonce,string[] prf)',
+    'UcanDelegation(bytes32 payloadHash,string iss,string aud,string sub,string cmd,bytes32 policyHash,string asset,string network,uint256 maxAmountMinor,uint64 windowSeconds,uint64 nbf,uint64 exp,string nonce)',
   );
 });
 

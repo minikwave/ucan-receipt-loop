@@ -6,7 +6,7 @@
   "title": "Valid Powerline delegation (sub = null, no nbf, no limits)",
   "description": "sub null maps to \"\" in typed data, absent nbf to 0, absent limits to empty/zero projection; still verifies and round-trips.",
   "specRefs": [
-    "ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pending pin)",
+    "ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pinned ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816)",
     "EIP-712 — typed structured data hashing and signing",
     "docs/SPEC-OUTLINE.md §2.2 (UcanDelegation), §2.3 (payload commitment), §2.5 (states)"
   ],
@@ -21,7 +21,7 @@
     }
   },
   "input": {
-    "envelope": "0x825841e6de92ed5e10b2d3a43dcc0cbf7895a3b7ff20457e4c0e9093b9d70873ad3207011045943b0de6b2b750cb744c04195d411dde2b02a43f3874383b2f81b212251ca26168483401e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363706f6c8063737562f6656e6f6e6365581873796e7468657469632d646c672d6e6f6e63652d30303032",
+    "envelope": "0x825841c03206aa4cb6fbe44ad1e2647b9209e151ad7e13fb1ed9997cba3a8bde0e9f220188cd324013d96dc44bc14351b06080aed1afb7c3f54147087fa065d1f4f0621ba26168483401e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363706f6c8063737562f6656e6f6e6365581873796e7468657469632d646c672d6e6f6e63652d30303032",
     "typedData": {
       "types": {
         "EIP712Domain": [
@@ -94,10 +94,6 @@
           {
             "name": "nonce",
             "type": "string"
-          },
-          {
-            "name": "prf",
-            "type": "string[]"
           }
         ]
       },
@@ -121,15 +117,14 @@
         "windowSeconds": 0,
         "nbf": 0,
         "exp": 1799539200,
-        "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032",
-        "prf": []
+        "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032"
       }
     }
   },
   "expected": {
     "state": "valid",
-    "cid": "bafyreihkw4udz7iz6b2pst6jkzjmycui5rm4lkbs5cjkvlq5eufgpqygf4",
-    "digest": "0x84ea97c07b25f67d3f68e28321cf7bc440d7b5ed546b21a8bde23711605ade10",
+    "cid": "bafyreicroaoal325mooezeu2thsbe3l3eiqsxxmlsnc7l62plga6s6vonm",
+    "digest": "0x90902ee6b967fc5b646e386fde04c5c4ac8c25ac0b460aeaeba284beb07a98da",
     "recoveredAddress": "0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
     "roundTripSameCid": true
   }

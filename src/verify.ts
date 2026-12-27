@@ -87,7 +87,7 @@ export function signDigest(d: Uint8Array, secretKey: Uint8Array): Uint8Array {
   return concatBytes(rec.subarray(1, 65), Uint8Array.from([27 + rec[0]!]));
 }
 
-function recoverAddress(d: Uint8Array, sig65: Uint8Array): { address: string } | { error: string } {
+export function recoverAddress(d: Uint8Array, sig65: Uint8Array): { address: string } | { error: string } {
   if (sig65.length !== 65) return { error: `signature must be 65 bytes, got ${sig65.length}` };
   const v = sig65[64]!;
   if (v !== 27 && v !== 28) return { error: `invalid v=${v}` };
@@ -103,7 +103,7 @@ function recoverAddress(d: Uint8Array, sig65: Uint8Array): { address: string } |
   }
 }
 
-function sameDomain(a: Record<string, unknown>, b: Record<string, unknown>): string | null {
+export function sameDomain(a: Record<string, unknown>, b: Record<string, unknown>): string | null {
   for (const k of ['name', 'version', 'chainId', 'verifyingContract']) {
     const x = String(a[k]).toLowerCase();
     const y = String(b[k]).toLowerCase();
@@ -194,7 +194,7 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
   return { state: 'valid', reason: 'signature recovers the issuer; typed data matches payload; domain and time bounds ok', ...base };
 }
 
-function normalise(v: unknown): unknown {
+export function normalise(v: unknown): unknown {
   if (typeof v === 'number' || typeof v === 'bigint') return String(v);
   if (typeof v === 'string' && /^0x[0-9a-fA-F]*$/.test(v)) return v.toLowerCase();
   return v;

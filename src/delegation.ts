@@ -61,9 +61,8 @@ export const DELEGATION_TYPES: TypedTypes = {
     { name: 'nbf', type: 'uint64' },
     { name: 'exp', type: 'uint64' },
     { name: 'nonce', type: 'string' },
-    // NOTE: delegation v1.0.0 has no `prf` field (proofs travel with the invocation).
-    // Kept to match SPEC-OUTLINE §2.2 and always [] for a delegation; see gap G-14 in README.
-    { name: 'prf', type: 'string[]' },
+    // G-14 (resolved locally): delegation v1.0.0 has no `prf` field — proofs travel with the
+    // invocation (`UcanInvocation.prf`), so the always-empty `string[] prf` was removed.
   ],
 };
 
@@ -96,7 +95,7 @@ export function limitsOf(p: DelegationPayload): Limits | null {
 }
 
 /** Payload -> EIP-712 message (the scalars a wallet shows). Pure function of the payload. */
-export function payloadToMessage(p: DelegationPayload): Record<string, string | number | string[]> {
+export function payloadToMessage(p: DelegationPayload): Record<string, string | number> {
   const l = limitsOf(p);
   return {
     payloadHash: toHex0x(keccak(encodePayload(p))),
@@ -112,7 +111,6 @@ export function payloadToMessage(p: DelegationPayload): Record<string, string | 
     nbf: p.nbf ?? 0,
     exp: p.exp ?? 0,
     nonce: toHex0x(p.nonce),
-    prf: [],
   };
 }
 

@@ -2,6 +2,7 @@
 import { fromHex } from './bytes.ts';
 import { STATES, type State, type VerifyContext, type VerifyInput } from './verify.ts';
 import type { TypedData } from './eip712.ts';
+import type { InvocationVerifyInput, InvocationVerifyContext } from './verify-invocation.ts';
 
 export const VECTOR_SCHEMA_VERSION = 'm1-eip712-0.1.0';
 
@@ -45,5 +46,31 @@ export function vectorToInputs(v: EipVector): { input: VerifyInput; ctx: VerifyC
   if (v.input.typedData) input.typedData = v.input.typedData;
   const ctx: VerifyContext = { now: v.context.now, expectedDomain: v.context.expectedDomain };
   if (v.context.expectedAudience !== undefined) ctx.expectedAudience = v.context.expectedAudience;
+  return { input, ctx };
+}
+
+// ---- invocation vectors (vectors/invocation/VN-*.json) ------------------------------------------
+export const INVOCATION_VECTOR_SCHEMA_VERSION = 'm1-invocation-0.1.0';
+
+export interface InvocationVectorFile {
+  vectorId?: string;
+  schemaVersion?: string;
+  context: { now: number; expectedDomain: VerifyContext['expectedDomain']; expectedExecutor?: string };
+  input: { envelope: string; typedData?: TypedData; proofs: Record<string, string> };
+  expected?: { state: string };
+}
+
+export function isInvocationVector(v: unknown): v is InvocationVectorFile {
+  const o = v as Record<string, any>;
+  return o?.schemaVersion === INVOCATION_VECTOR_SCHEMA_VERSION || (typeof o?.input === 'object' && o.input !== null && 'proofs' in o.input);
+}
+
+export function vectorToInvocationInputs(v: InvocationVectorFile): { input: InvocationVerifyInput; ctx: InvocationVerifyContext } {
+  const proofs = new Map<string, Uint8Array>();
+  for (const [cid, hex] of Object.entries(v.input.proofs ?? {})) proofs.set(cid, fromHex(hex));
+  const input: InvocationVerifyInput = { envelope: fromHex(v.input.envelope), proofs };
+  if (v.input.typedData) input.typedData = v.input.typedData;
+  const ctx: InvocationVerifyContext = { now: v.context.now, expectedDomain: v.context.expectedDomain };
+  if (v.context.expectedExecutor !== undefined) ctx.expectedExecutor = v.context.expectedExecutor;
   return { input, ctx };
 }

@@ -78,10 +78,12 @@ UcanDelegation(
   uint64  windowSeconds,   // readable window                                <- G-03
   uint64  nbf,             // 0 when absent          <- payload.nbf
   uint64  exp,             // 0 when null (G-06)     <- payload.exp
-  string  nonce,           // hex of the bytes nonce <- payload.nonce (G-05)
-  string[] prf             // proof CIDs in order    <- payload.prf  (G-08)
+  string  nonce            // hex of the bytes nonce <- payload.nonce (G-05)
+  // (M1: the former `string[] prf` was removed — delegation v1.0.0 has no prf; G-14, see SPEC.md §3.1)
 )
 
+// SUPERSEDED in M1 by SPEC.md §3.2 (invocation v1.0.0 flat payload: iss, sub, aud?, cmd, args, prf, meta?, nonce, exp, iat?, cause?).
+// Kept below as the v0.1.1-era draft for history.
 UcanInvocation(
   bytes32 payloadHash,     // keccak256(canonical DAG-CBOR invocation payload, including auth.scope)
   string  iss,             // invoker  = outermost proof iss  (invocation@0.1.1 §5.2.4)
