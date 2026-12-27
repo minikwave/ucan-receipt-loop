@@ -121,6 +121,7 @@
     "state": "signature_mismatch",
     "cid": "bafyreigyfeeuxe7k2pdld4icznootw2wbpqxjiwlevywzqzudt77uh2rpm",
     "digest": "0x5729b9deae4fdbe0fb9215faaefaaff5a998f5fafdecd8aaa69d18d5214b65c9",
-    "recoveredAddress": "0x02f5a83d5cc4dad761305e511ff527118d9c3bfb"
+    "recoveredAddress": "0x02f5a83d5cc4dad761305e511ff527118d9c3bfb",
+    "policyEvaluated": false
   }
 }

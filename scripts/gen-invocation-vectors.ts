@@ -26,7 +26,7 @@ export interface InvocationVector {
   specRefs: string[];
   context: { now: number; expectedDomain: Domain; expectedExecutor?: string };
   input: { envelope: string; typedData?: TypedData; proofs: Record<string, string> };
-  expected: { state: InvocationState; cid?: string; digest?: string; recoveredAddress?: string; proofIndex?: number; roundTripSameCid?: boolean };
+  expected: { state: InvocationState; cid?: string; digest?: string; recoveredAddress?: string; proofIndex?: number; roundTripSameCid?: boolean; policyEvaluated?: boolean };
 }
 
 const key = (l: string) => syntheticKey(l);
@@ -85,6 +85,7 @@ function vector(s: Spec): InvocationVector {
   if (s.expected !== 'payload_mismatch') v.expected.digest = toHex0x(digest(td));
   if (!['payload_mismatch'].includes(s.expected)) v.expected.recoveredAddress = addr(s.signer);
   if (s.proofIndex !== undefined) v.expected.proofIndex = s.proofIndex;
+  v.expected.policyEvaluated = s.expected === 'valid' || s.expected === 'policy_violation';
   if (s.expected === 'valid') v.expected.roundTripSameCid = invocationRoundTrip(env, DOMAIN, envelopeCid).sameCid;
   return v;
 }
@@ -167,6 +168,83 @@ export function buildInvocationVectors(): InvocationVector[] {
   out.push(vector({ id: 'VN-016', category: 'wrong-audience', title: 'Invocation addressed to another executor',
     description: 'aud is the Filecoin Pay executor; evaluated by did:example:other-executor.',
     payload: inv(did(AGENT), [d1.cid]), signer: AGENT, proofs: [d1], executor: 'did:example:other-executor', expected: 'audience_mismatch' }));
+
+  // ---- policy (`pol`) vectors: delegation v1.0.0 §Policy evaluated against invocation args -------------
+  const LIMIT = 2000000000000000000n; // 2 USDFC in minor units (18 decimals) — beyond 2^53, so DAG-CBOR bigint
+  const POL_REFS = 'ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816 §Policy (comparisons, glob, connectives, quantification, selectors, validation)';
+  const spendPol = [['==', '.asset', 'USDFC'], ['<=', '.amount', LIMIT]];
+  const pd = (nonce: string, pol: unknown[], over: Partial<DelegationPayload> = {}) => dlg(OWNER, did(AGENT), '/filecoin-pay/usdfc/spend', nonce, { pol, ...over });
+  let pn = 0;
+  const pinv = (args: Record<string, unknown>, prf: string[], iss = did(AGENT)) =>
+    inv(iss, prf, { args, nonce: utf8ToBytes(`synthetic-inv-nonce-pol-${String(++pn).padStart(2, '0')}`) });
+  const polVector = (s: Spec) => { const v = vector(s); v.specRefs = [...v.specRefs, POL_REFS]; return v; };
+
+  const dSpend = pd('dlg-pol-spend-limit', spendPol);
+  out.push(polVector({ id: 'VN-017', category: 'policy', title: 'Spend limit: amount <= limit (1.5 of 2 USDFC) passes',
+    description: 'pol [["==",".asset","USDFC"],["<=",".amount",2e18]] with integer amount 1.5e18 (DAG-CBOR bigint). Every check passes; policyEvaluated true.',
+    payload: pinv({ asset: 'USDFC', amount: 1500000000000000000n, to: 'f410fsyntheticpayee' }, [dSpend.cid]), signer: AGENT, proofs: [dSpend], expected: 'valid' }));
+  out.push(polVector({ id: 'VN-018', category: 'policy', title: 'Spend limit: amount exactly at the limit passes (<= is inclusive)',
+    description: 'amount == limit == 2e18.',
+    payload: pinv({ asset: 'USDFC', amount: LIMIT, to: 'f410fsyntheticpayee' }, [dSpend.cid]), signer: AGENT, proofs: [dSpend], expected: 'valid' }));
+  out.push(polVector({ id: 'VN-019', category: 'policy', title: 'Spend limit exceeded by 1 minor unit',
+    description: 'amount = limit + 1 -> statement 1 ("<=") is false -> policy_violation at prf[0].',
+    payload: pinv({ asset: 'USDFC', amount: LIMIT + 1n, to: 'f410fsyntheticpayee' }, [dSpend.cid]), signer: AGENT, proofs: [dSpend], expected: 'policy_violation', proofIndex: 0 }));
+  out.push(polVector({ id: 'VN-020', category: 'policy', title: 'Missing field: no amount in args',
+    description: 'Selecting a missing map key yields null; "<=" on a non-number is false (MUST NOT throw) -> policy_violation.',
+    payload: pinv({ asset: 'USDFC', to: 'f410fsyntheticpayee' }, [dSpend.cid]), signer: AGENT, proofs: [dSpend], expected: 'policy_violation', proofIndex: 0 }));
+  out.push(polVector({ id: 'VN-021', category: 'policy', title: 'Amount as a decimal string is not a number',
+    description: '"<=" compares numbers only; the string "1" is non-numeric -> false (G-21) -> policy_violation.',
+    payload: pinv({ asset: 'USDFC', amount: '1', to: 'f410fsyntheticpayee' }, [dSpend.cid]), signer: AGENT, proofs: [dSpend], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dIneq = pd('dlg-pol-ineq', [['and', [['>', '.amount', 0], ['<', '.fee', 10], ['>=', '.fee', 2], ['!=', '.to', 'f410fblocked']]]]);
+  out.push(polVector({ id: 'VN-022', category: 'policy', title: '>, <, >= and != inside "and" (float fee 2.5) pass',
+    description: 'pol [["and",[[">",".amount",0],["<",".fee",10],[">=",".fee",2],["!=",".to","f410fblocked"]]]]; fee is a DAG-CBOR float; comparison is numeric-type agnostic.',
+    payload: pinv({ amount: 5, fee: 2.5, to: 'f410fsyntheticpayee' }, [dIneq.cid]), signer: AGENT, proofs: [dIneq], expected: 'valid' }));
+  out.push(polVector({ id: 'VN-023', category: 'policy', title: '!= fails for the blocked payee',
+    description: 'Same delegation as VN-022; to == "f410fblocked" makes the "!=" leaf false, so the "and" is false.',
+    payload: pinv({ amount: 5, fee: 2.5, to: 'f410fblocked' }, [dIneq.cid]), signer: AGENT, proofs: [dIneq], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dLike = pd('dlg-pol-like', [['like', '.memo', 'invoice\\*-*']]);
+  out.push(polVector({ id: 'VN-024', category: 'policy', title: 'like with an escaped literal star passes',
+    description: 'pattern "invoice\\*-*": "\\*" is a literal "*", the final "*" a wildcard. memo "invoice*-2027-01" matches.',
+    payload: pinv({ memo: 'invoice*-2027-01' }, [dLike.cid]), signer: AGENT, proofs: [dLike], expected: 'valid' }));
+  out.push(polVector({ id: 'VN-025', category: 'policy', title: 'like: escaped star is not a wildcard',
+    description: 'memo "invoiceX-2027-01" does not match "invoice\\*-*" because the first star is literal.',
+    payload: pinv({ memo: 'invoiceX-2027-01' }, [dLike.cid]), signer: AGENT, proofs: [dLike], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dNotOr = pd('dlg-pol-not-or', [['not', ['or', [['==', '.to', 'f410fmallory'], ['==', '.to', 'f410feve']]]]]);
+  out.push(polVector({ id: 'VN-026', category: 'policy', title: 'not(or(==, ==)) denylist hit',
+    description: 'pol [["not",["or",[["==",".to","f410fmallory"],["==",".to","f410feve"]]]]] with to = f410feve -> false.',
+    payload: pinv({ to: 'f410feve' }, [dNotOr.cid]), signer: AGENT, proofs: [dNotOr], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dAll = pd('dlg-pol-all', [['all', '.payees', ['<=', '.amount', 1000]], ['any', '.payees', ['like', '.addr', 'f410f*']]]);
+  out.push(polVector({ id: 'VN-027', category: 'policy', title: 'all/any over a list of maps pass',
+    description: 'pol [["all",".payees",["<=",".amount",1000]],["any",".payees",["like",".addr","f410f*"]]]: every payee <= 1000 and at least one f410f address.',
+    payload: pinv({ payees: [{ addr: 't1synthetic', amount: 1000 }, { addr: 'f410fsynthetic', amount: 1 }] }, [dAll.cid]), signer: AGENT, proofs: [dAll], expected: 'valid' }));
+  out.push(polVector({ id: 'VN-028', category: 'policy', title: 'all: one element over the per-payee cap',
+    description: 'Same delegation as VN-027; payees[1].amount = 1001 makes "all" false.',
+    payload: pinv({ payees: [{ addr: 'f410fa', amount: 10 }, { addr: 'f410fb', amount: 1001 }] }, [dAll.cid]), signer: AGENT, proofs: [dAll], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dSel = pd('dlg-pol-selectors', [['==', '.batch.items[-1]["x-ref"]', 'last'], ['==', '.batch.items[0:1]', [{ 'x-ref': 'first' }]], ['==', '.batch.note?.text?', null]]);
+  out.push(polVector({ id: 'VN-029', category: 'policy', title: 'Nested selectors: negative index, quoted key, slice, optional',
+    description: '.batch.items[-1]["x-ref"] == "last"; .batch.items[0:1] == [{"x-ref":"first"}]; .batch.note is missing (null) and ".text?" on null resolves to null.',
+    payload: pinv({ batch: { items: [{ 'x-ref': 'first' }, { 'x-ref': 'last' }] } }, [dSel.cid]), signer: AGENT, proofs: [dSel], expected: 'valid' }));
+
+  const dNested = pd('dlg-pol-nested-missing', [['==', '.invoice.id', 'inv-1']]);
+  out.push(polVector({ id: 'VN-030', category: 'policy', title: 'Nested selector through a missing key fails (no optional)',
+    description: '.invoice is missing -> null; ".id" on null cannot resolve without "?" -> the statement is false.',
+    payload: pinv({ asset: 'USDFC' }, [dNested.cid]), signer: AGENT, proofs: [dNested], expected: 'policy_violation', proofIndex: 0 }));
+
+  const dRoot = pd('dlg-pol-root-2', spendPol, { aud: did(AGENT), cmd: '/filecoin-pay' });
+  const dHop = dlg(AGENT, did(SUBAGENT), '/filecoin-pay/usdfc/spend', 'dlg-pol-hop-1', { pol: [['<=', '.amount', 1000000000000000000n]] });
+  out.push(polVector({ id: 'VN-031', category: 'policy', title: '2-hop: amount within the root limit but over the attenuated hop limit',
+    description: 'Root owner->agent allows <= 2e18; agent->subagent narrows to <= 1e18; subagent spends 1.5e18 -> violation at prf[1]. Every delegation in the chain is evaluated.',
+    payload: pinv({ asset: 'USDFC', amount: 1500000000000000000n, to: 'f410fsyntheticpayee' }, [dRoot.cid, dHop.cid], did(SUBAGENT)), signer: SUBAGENT, proofs: [dRoot, dHop], expected: 'policy_violation', proofIndex: 1 }));
+
+  const dBad = pd('dlg-pol-malformed', [['~=', '.asset', 'USDFC']]);
+  out.push(polVector({ id: 'VN-032', category: 'policy', title: 'Delegation carries a malformed policy (unknown operator)',
+    description: 'pol [["~=",".asset","USDFC"]] is not a UCAN policy statement -> policy_invalid (a property of the delegation, not of the args).',
+    payload: pinv({ asset: 'USDFC' }, [dBad.cid]), signer: AGENT, proofs: [dBad], expected: 'policy_invalid', proofIndex: 0 }));
 
   return out;
 }

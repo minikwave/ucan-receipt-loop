@@ -119,6 +119,7 @@
   },
   "expected": {
     "state": "payload_mismatch",
-    "cid": "bafyreie43rjwipdhqplit63df4eioj2a3slkbe75zd7e3qigoia4ngtzfu"
+    "cid": "bafyreie43rjwipdhqplit63df4eioj2a3slkbe75zd7e3qigoia4ngtzfu",
+    "policyEvaluated": false
   }
 }

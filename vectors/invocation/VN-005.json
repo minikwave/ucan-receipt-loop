@@ -117,6 +117,7 @@
     "state": "proof_missing",
     "cid": "bafyreid26yngckkjofzdpbtgpr43uvfa233nsiychf5jn5rxdjiytrvxoi",
     "digest": "0x78c5059fb4c2a7a7624c599dd01efb9344bdd804ddf41d091b72135ac0aa6d9c",
-    "recoveredAddress": "0x3b682830d8ed81336e40561aa499a3e79904e1fa"
+    "recoveredAddress": "0x3b682830d8ed81336e40561aa499a3e79904e1fa",
+    "policyEvaluated": false
   }
 }

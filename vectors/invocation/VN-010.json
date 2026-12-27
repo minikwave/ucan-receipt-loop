@@ -122,6 +122,7 @@
     "cid": "bafyreifaeweo2ynxk3ufs2kry4cx3cagma7ajqkezczmow5oeeuo6zueae",
     "digest": "0x00e9082ca7a76a1e786403f27af6a03338cc3868bf82b64616f097be00629c1a",
     "recoveredAddress": "0x3b682830d8ed81336e40561aa499a3e79904e1fa",
-    "proofIndex": 0
+    "proofIndex": 0,
+    "policyEvaluated": false
   }
 }

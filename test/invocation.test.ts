@@ -25,7 +25,13 @@ const vectors: InvocationVector[] = files.map((f) => JSON.parse(readFileSync(joi
 test('invocation suite: >= 8 vectors incl. missing proof, broken chain, cmd not covered, expired proof, wrong signer', () => {
   assert.ok(vectors.length >= 8, `only ${vectors.length}`);
   const states = new Set(vectors.map((v) => v.expected.state));
-  for (const s of ['valid', 'proof_missing', 'chain_broken', 'command_not_covered', 'proof_expired', 'signature_mismatch']) assert.ok(states.has(s as never), `no ${s}`);
+  for (const s of ['valid', 'proof_missing', 'chain_broken', 'command_not_covered', 'proof_expired', 'signature_mismatch', 'policy_violation', 'policy_invalid']) assert.ok(states.has(s as never), `no ${s}`);
+});
+
+test('policy suite: >= 10 policy vectors covering every operator', () => {
+  const pol = vectors.filter((v) => v.category === 'policy');
+  assert.ok(pol.length >= 10, `only ${pol.length}`);
+  assert.ok(pol.some((v) => v.expected.state === 'valid') && pol.some((v) => v.expected.state === 'policy_violation'));
 });
 
 test('committed invocation vectors equal the deterministic generator output', () => {
@@ -40,7 +46,7 @@ for (const [i, v] of vectors.entries()) {
     const { input, ctx } = vectorToInvocationInputs(v);
     const r = verifyInvocation(input, ctx);
     assert.equal(r.state, v.expected.state, r.reason);
-    assert.equal(r.policyEvaluated, false);
+    assert.equal(r.policyEvaluated, v.expected.policyEvaluated ?? false);
     if (v.expected.cid) assert.equal(r.cid, v.expected.cid);
     if (v.expected.digest) assert.equal(r.digest, v.expected.digest);
     if (v.expected.recoveredAddress) assert.equal(r.recoveredAddress, v.expected.recoveredAddress);

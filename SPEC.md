@@ -136,10 +136,42 @@ rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad s
     `prf[i].aud ≠ prf[i+1].iss`; last `aud ≠` invoker
 11. `command_not_covered` — each delegation `cmd` must cover the next delegation's `cmd` and the invoked
     `cmd` (`"/"` covers all; otherwise equal or segment prefix: `/a/b` covers `/a/b/c`, not `/a/bc`)
-12. `valid` — `policyEvaluated: false` is always returned.
+12. `policy_invalid` — a delegation's `pol` is not a well-formed policy (unknown operator, wrong arity,
+    unparsable selector, non-numeric inequality operand, non-string glob); all `pol`s are validated first
+13. `policy_violation` — invocation `args` fail a delegation's `pol` (§6.1); delegations are evaluated
+    root first, and the result names `proofIndex` and the first false top-level statement
+14. `valid`
 
-**TODO (documented):** `pol` evaluation of `args` against every delegation's policy; revocation; replay
-(nonce) store; Powerline (`sub: null`) root semantics beyond "root issuer = subject".
+`policyEvaluated` is `true` on `valid` and `policy_violation`, `false` on every earlier failure. An
+invocation with `iss == sub` and empty `prf` has no policy to apply and is `valid` with `policyEvaluated: true`.
+
+### 6.1 Policy evaluation (ucan-wg/delegation 1.0.0 §Policy, pinned `1cb32dbc`)
+
+Implemented in `src/policy.ts`. A policy is an array of statements, implicitly AND-ed; each delegation in
+the chain constrains the invocation `args` independently (attenuation by conjunction).
+
+| Statement | Semantics here |
+|---|---|
+| `["==", sel, v]` / `["!=", sel, v]` | deep IPLD equality (maps by key set, lists by order, bytes, CIDs by `equals`); numbers by value across int/float/bigint |
+| `["<" \| "<=" \| ">" \| ">=", sel, n]` | `n` must be a number; resolved value must be a number (DAG-CBOR int, bigint or float) else **false**; exact comparison (no float rounding of bigints) |
+| `["like", sel, glob]` | `*` = zero or more characters, `\*` = literal `*`, every other character literal, whole-string match; non-string → false |
+| `["not", s]`, `["and", [s…]]`, `["or", [s…]]` | `and []` = true, `or []` = true (spec) |
+| `["all", sel, s]`, `["any", sel, s]` | over list elements or map values; non-collection → false; `all` over empty = true, `any` over empty = **false** (G-19) |
+
+Selectors: must start with `.`; `..` anywhere is rejected; segments `.name` (`[A-Za-z_][A-Za-z0-9_]*`),
+`["json string"]`, `[i]`, `[-i]`, `[a:b]` (clamped, lists and bytes), `[]` (list no-op / map values,
+applying the rest of the path to every child; any child failing fails the selection — G-20), optional `?`
+(repeated `?` = one). Resolution is left to right and returns early on the first non-optional failure; an
+optional failure yields `null` and continues. A missing map key yields `null`; a field on a non-map
+(including `null`) fails. Bytes index as `u8`. A statement whose selector fails is **false** — including
+`!=` (G-18); `not` inverts the boolean of its inner statement.
+
+Spend caps in `args` should be integer minor units (`amount: 1500000000000000000`, DAG-CBOR bigint when
+> 2^53): decimal strings are not numbers (G-21, vector VN-021).
+
+**TODO (documented):** revocation; replay (nonce) store; Powerline (`sub: null`) root semantics beyond
+"root issuer = subject"; a policy-to-typed-data rendering for wallets (the typed data still shows only
+`policyHash` plus the `meta.limits` cap projection).
 
 ## 7. Known gaps (this profile)
 
@@ -149,6 +181,10 @@ rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad s
 | G-14 | Outline put `prf` on `UcanDelegation`, but delegation 1.0.0 has no `prf` | **resolved here**: removed from `UcanDelegation`; `prf` lives on `UcanInvocation` only (vectors regenerated) |
 | G-15 | No registered varsig/multicodec code for "EIP-712 payload encoding" | `0xe712` placeholder, header pinned by the verifier |
 | G-16 | `payloadHash` commits to the payload but not to the varsig header `h` | verifier pins the header; proposal: commit to the whole SigPayload `{h, <tag>}` |
+| G-18 | §Policy: "unresolvable selector → statement false" vs "`!=` ≡ `not ==`" disagree on a missing path | statement rule wins: `!=` on an unresolvable selector is false; `not` still inverts |
+| G-19 | `any` "extends `or`", and empty `or` is true | `any` over an empty collection is false; `all` over empty is true |
+| G-20 | `[]` "expands out all of the children that match": filter or fail? | no filtering — a child that fails to resolve fails the whole selection |
+| G-21 | 18-decimal amounts vs number types; decimal strings | ints/bigints/floats compare exactly; strings are never numbers; use integer minor units in `args` |
 
 Other open items (G-02…G-13, G-17) are listed in `docs/SPEC-OUTLINE.md` §7 and the README. Upstream issue
 drafts for EIP-712 domain, G-01, G-14, G-15 and G-16 are in `docs/upstream-issues/` — **not posted**.

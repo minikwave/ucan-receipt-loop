@@ -122,6 +122,7 @@
     "cid": "bafyreie43rjwipdhqplit63df4eioj2a3slkbe75zd7e3qigoia4ngtzfu",
     "digest": "0x5729b9deae4fdbe0fb9215faaefaaff5a998f5fafdecd8aaa69d18d5214b65c9",
     "recoveredAddress": "0x3b682830d8ed81336e40561aa499a3e79904e1fa",
+    "policyEvaluated": true,
     "roundTripSameCid": true
   }
 }

@@ -8,13 +8,16 @@
 //   -> proof_expired (a delegation in the chain is expired at `now`)
 //   -> chain_broken (prf[0].iss != sub, prf[i].aud != prf[i+1].iss, last aud != invoker, or a delegation sub not in {null, sub})
 //   -> command_not_covered (a delegation cmd does not cover the next delegation's cmd / the invoked cmd)
+//   -> policy_invalid (a delegation's `pol` is not a well-formed policy)
+//   -> policy_violation (invocation `args` fail a delegation's `pol`, evaluated root first)
 //   -> valid
-// Policy (`pol`) evaluation against `args` is NOT done yet (documented TODO, SPEC.md §6); results carry
-// `policyEvaluated: false` so a caller cannot mistake `valid` for full UCAN validation.
+// `policyEvaluated` is true exactly on `valid` and `policy_violation` (every check before them passed and the
+// policies were evaluated against `args`); false on every earlier failure. Evaluator: src/policy.ts.
 import { toHex0x, equalBytes } from './bytes.ts';
 import { digest, type TypedData } from './eip712.ts';
 import { VARSIG_EIP712_SECP256K1, MalformedError, decodeEnvelope, envelopeCid, domainRecord, type Domain, type DelegationPayload } from './delegation.ts';
 import { verify, addressFromDid, recoverAddress, sameDomain, normalise, type State } from './verify.ts';
+import { evaluatePolicy, validatePolicy, PolicyError } from './policy.ts';
 import { INVOCATION_TYPES, decodeInvocationEnvelope, invocationToMessage, type InvocationPayload } from './invocation.ts';
 
 export type InvocationState =
@@ -23,11 +26,14 @@ export type InvocationState =
   | 'proof_invalid'
   | 'proof_expired'
   | 'chain_broken'
-  | 'command_not_covered';
+  | 'command_not_covered'
+  | 'policy_invalid'
+  | 'policy_violation';
 
 export const INVOCATION_STATES: readonly InvocationState[] = [
   'valid', 'signature_mismatch', 'payload_mismatch', 'domain_mismatch', 'malformed', 'expired', 'not_yet_valid',
   'audience_mismatch', 'proof_missing', 'proof_invalid', 'proof_expired', 'chain_broken', 'command_not_covered',
+  'policy_invalid', 'policy_violation',
 ];
 
 export interface InvocationVerifyContext {
@@ -54,7 +60,9 @@ export interface InvocationVerifyResult {
   /** Index into prf of the delegation that failed, when a proof check failed. */
   proofIndex?: number;
   chain?: { cid: string; iss: string; aud: string; sub: string | null; cmd: string }[];
-  policyEvaluated: false;
+  policyEvaluated: boolean;
+  /** For policy_violation: index of the first false top-level statement in prf[proofIndex].pol, and the statement. */
+  policyStatement?: { index: number; statement: string };
   display?: { invoker: string; subject: string; executor: string; command: string; expiry: number | null; proofs: number };
 }
 
@@ -72,7 +80,7 @@ function lookup(proofs: InvocationVerifyInput['proofs'], cid: string): Uint8Arra
 }
 
 export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVerifyContext): InvocationVerifyResult {
-  const pe = { policyEvaluated: false as const };
+  const pe = { policyEvaluated: false };
   let env;
   try {
     env = decodeInvocationEnvelope(input.envelope);
@@ -125,7 +133,7 @@ export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVe
 
   // ---- proofs ---------------------------------------------------------------------------------
   if (p.prf.length === 0) {
-    if (p.iss === p.sub) return { state: 'valid', reason: 'subject invokes its own authority (no proofs needed); policy not evaluated', ...base, chain: [] };
+    if (p.iss === p.sub) return { state: 'valid', reason: 'subject invokes its own authority (no proofs, so no policy applies)', ...base, policyEvaluated: true, chain: [] };
     return { state: 'proof_missing', reason: 'prf is empty but iss != sub: no delegation proves the invoker\'s authority', ...base };
   }
   const chain: { cid: string; iss: string; aud: string; sub: string | null; cmd: string }[] = [];
@@ -160,5 +168,23 @@ export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVe
       return { state: 'command_not_covered', reason: `prf[${i}].cmd ${dels[i]!.cmd} does not cover ${next}`, proofIndex: i, ...withChain };
     }
   }
-  return { state: 'valid', reason: 'invocation signature recovers iss; proofs resolve and verify; sub/aud/iss chain and cmd attenuation ok; policy (pol) NOT evaluated', ...withChain };
+  // ---- policy: every delegation's pol MUST hold for the invocation args (root first) -------------
+  for (const [i, dp] of dels.entries()) {
+    try {
+      validatePolicy(dp.pol);
+    } catch (e) {
+      if (e instanceof PolicyError) return { state: 'policy_invalid', reason: `prf[${i}].pol is malformed: ${e.message}`, proofIndex: i, ...withChain };
+      throw e;
+    }
+  }
+  for (const [i, dp] of dels.entries()) {
+    const r = evaluatePolicy(dp.pol, p.args);
+    if (!r.ok) {
+      return {
+        state: 'policy_violation', reason: `args fail prf[${i}].pol statement ${r.failedStatement}: ${r.statement}`, proofIndex: i,
+        ...withChain, policyEvaluated: true, policyStatement: { index: r.failedStatement!, statement: r.statement! },
+      };
+    }
+  }
+  return { state: 'valid', reason: 'invocation signature recovers iss; proofs resolve and verify; sub/aud/iss chain, cmd attenuation and every pol ok', ...withChain, policyEvaluated: true };
 }
