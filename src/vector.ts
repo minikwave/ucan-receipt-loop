@@ -46,6 +46,8 @@ export function vectorToInputs(v: EipVector): { input: VerifyInput; ctx: VerifyC
   if (v.input.typedData) input.typedData = v.input.typedData;
   const ctx: VerifyContext = { now: v.context.now, expectedDomain: v.context.expectedDomain };
   if (v.context.expectedAudience !== undefined) ctx.expectedAudience = v.context.expectedAudience;
+  const wa = (v.context as { webauthn?: { origin: string; rpId: string } }).webauthn;
+  if (wa) ctx.webauthn = wa;
   return { input, ctx };
 }
 
@@ -72,5 +74,7 @@ export function vectorToInvocationInputs(v: InvocationVectorFile): { input: Invo
   if (v.input.typedData) input.typedData = v.input.typedData;
   const ctx: InvocationVerifyContext = { now: v.context.now, expectedDomain: v.context.expectedDomain };
   if (v.context.expectedExecutor !== undefined) ctx.expectedExecutor = v.context.expectedExecutor;
+  const wa = (v.context as { webauthn?: { origin: string; rpId: string } }).webauthn;
+  if (wa) ctx.webauthn = wa;
   return { input, ctx };
 }

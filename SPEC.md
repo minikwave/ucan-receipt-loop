@@ -102,6 +102,48 @@ explicit `nbf: 0`, `exp: 0` or `iat: 0` cannot be restored.
   **PROVISIONAL (G-15):** `0xe712` is not a registered multicodec. The verifier pins this exact header and
   returns `malformed` for any other (VE-015).
 
+### 4.1 Signer profiles
+
+The header `h` selects the signer profile; each delegation and the invocation pick it independently, so a
+chain may mix secp256k1/EIP-712 and P-256/WebAuthn signers (`src/signer.ts`). Any other header → `malformed`.
+
+| Profile | Header `h` (hex) | Issuer DID | Signature bytes (envelope element 0) |
+|---|---|---|---|
+| `eip712-secp256k1` | `3401e7011b92ce03` | `did:pkh:eip155:<chainId>:<address>` | 65-byte `r ‖ s ‖ v` |
+| `webauthn-p256` | `3401ec018024129ace03` | `did:key:zDn…` (P-256) | DAG-CBOR `{ "a": authenticatorData, "c": clientDataJSON, "s": r ‖ s }` |
+
+A header / DID-method mismatch (did:key under the secp256k1 header, did:pkh under the P-256 header) is
+`malformed`.
+
+### 4.2 P-256 / WebAuthn varsig header and `did:key` binding
+
+Segment layout per [ChainAgnostic/varsig @ `bd561db`](https://github.com/ChainAgnostic/varsig/blob/bd561db70df2d24b38ba54c87c69b57f1788620f/README.md)
+§Signature Algorithm (`0xEC ecdsa-curve multihash`) and §Canonical Signatures:
+
+| Bytes | Segment | Status |
+|---|---|---|
+| `34` | varsig prefix | registered (varsig bd561db) |
+| `01` | varsig v1 | registered |
+| `ec 01` | varint `0xEC` — ECDSA | registered in varsig bd561db's signature-algorithm table |
+| `80 24` | varint `0x1200` — curve secp256r1 (`p256-pub`) | multicodec; used by varsig bd561db's ES256 example |
+| `12` | multihash `sha2-256` — WebAuthn signs `authenticatorData ‖ SHA-256(clientDataJSON)` with SHA-256 | registered |
+| `9a ce 03` | varint `0xE71A` — "EIP-712 digest carried as the WebAuthn challenge" | **PROVISIONAL, unregistered** (G-22; sibling of `0xE712`, G-15 / [varsig#27](https://github.com/ChainAgnostic/varsig/issues/27)) |
+
+- Signature: `s` is the 64-byte `r ‖ s`, low-S (`s ≤ n/2`, P-256 `n/2 = 0x7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8`).
+  DER is rejected (varsig bd561db §ECDSA: "ASN.1 DER encoding MUST NOT be used"); a browser's DER signature is
+  converted with `webauthnSignatureBytes`. The `{a, c, s}` map is canonical DAG-CBOR with exactly those keys.
+  **PROVISIONAL (G-23):** varsig has no layout for "signature + authenticator context" yet.
+- `did:key` binding: the credential public key is the issuer. `did:key:z` + base58btc(varint `0x1200` ‖
+  33-byte compressed SEC1 point); `p256FromDidKey` rejects other codecs and uncompressed points. The
+  verifier checks the assertion against the key **in `iss`**, so an assertion from any other credential is
+  `signature_mismatch` ("did:key mismatch"). A browser credential's `getPublicKey()` SPKI maps to the same
+  did:key (`p256FromSpki`, and the dependency-free encoder in `examples/passkey/passkey.js`).
+- Verify context: P-256 signers need `webauthn: { origin, rpId }`; without it the verifier returns
+  `domain_mismatch` rather than guessing a relying party.
+- G-24 (noted, not changed): the secp256k1 header above predates bd561db's `0xEC ecdsa-curve multihash`
+  layout (it starts with the bare curve code `0xe7`). Kept for vector stability; to be aligned with the
+  answer on [varsig#27](https://github.com/ChainAgnostic/varsig/issues/27).
+
 ## 5. WebAuthn (P-256) challenge rule
 
 - The passkey signs a WebAuthn assertion whose `clientData.challenge` MUST equal
@@ -110,12 +152,13 @@ explicit `nbf: 0`, `exp: 0` or `iat: 0` cannot be restored.
 - Checks: `clientData.type == "webauthn.get"`, `origin` == expected, `crossOrigin != true`,
   `rpIdHash == SHA-256(rpId)`, UP flag set (UV optional), DER P-256 signature over
   `authenticatorData ‖ SHA-256(clientDataJSON)` with low-S.
-- Not yet integrated into the envelope: P-256 varsig header and `did:key` issuer binding are TODO.
+- Envelope integration: §4.2 (header `3401ec018024129ace03`, `did:key` issuer). Browser capture demo:
+  `examples/passkey/` (real-browser capture is a manual step; tests use a software P-256 authenticator).
 
 ## 6. Verifier status order (first failure wins)
 
 **Delegation** (`verify`): `malformed → domain_mismatch → payload_mismatch → signature_mismatch →
-expired / not_yet_valid → audience_mismatch → valid`. Validity window is `[nbf, exp)` — `exp` exclusive (G-11).
+expired / not_yet_valid → audience_mismatch → revoked (when a store is given) → valid`. Validity window is `[nbf, exp)` — `exp` exclusive (G-11).
 
 **WebAuthn** (`verifyWebAuthnTypedData`): `malformed → domain_mismatch (domain, type, origin, crossOrigin,
 rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad signature) → valid`.
@@ -132,6 +175,7 @@ rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad s
 7. `proof_missing` — `prf` empty while `iss ≠ sub`, or a `prf` CID absent from the proof map
 8. `proof_invalid` — proof bytes do not hash to the CID, or the delegation does not verify
 9. `proof_expired` — a delegation is expired at `now`
+9a. `revoked` — a `prf` CID is revoked in `ctx.store` (§6.2)
 10. `chain_broken` — a delegation `sub` ∉ {`null`, invocation `sub`}; `prf[0].iss ≠ sub`;
     `prf[i].aud ≠ prf[i+1].iss`; last `aud ≠` invoker
 11. `command_not_covered` — each delegation `cmd` must cover the next delegation's `cmd` and the invoked
@@ -140,9 +184,10 @@ rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad s
     unparsable selector, non-numeric inequality operand, non-string glob); all `pol`s are validated first
 13. `policy_violation` — invocation `args` fail a delegation's `pol` (§6.1); delegations are evaluated
     root first, and the result names `proofIndex` and the first false top-level statement
-14. `valid`
+14. `replayed` — `(iss, nonce)` was already consumed in `ctx.store` (§6.2)
+15. `valid`
 
-`policyEvaluated` is `true` on `valid` and `policy_violation`, `false` on every earlier failure. An
+`policyEvaluated` is `true` on `valid`, `policy_violation` and `replayed`, `false` on every earlier failure. An
 invocation with `iss == sub` and empty `prf` has no policy to apply and is `valid` with `policyEvaluated: true`.
 
 ### 6.1 Policy evaluation (ucan-wg/delegation 1.0.0 §Policy, pinned `1cb32dbc`)
@@ -169,9 +214,36 @@ optional failure yields `null` and continues. A missing map key yields `null`; a
 Spend caps in `args` should be integer minor units (`amount: 1500000000000000000`, DAG-CBOR bigint when
 > 2^53): decimal strings are not numbers (G-21, vector VN-021).
 
-**TODO (documented):** revocation; replay (nonce) store; Powerline (`sub: null`) root semantics beyond
-"root issuer = subject"; a policy-to-typed-data rendering for wallets (the typed data still shows only
-`policyHash` plus the `meta.limits` cap projection).
+**TODO (documented):** Powerline (`sub: null`) root semantics beyond "root issuer = subject". Wallet
+rendering of `pol`: see [docs/WALLET-POL-UX.md](docs/WALLET-POL-UX.md).
+
+### 6.2 Revocation and replay store
+
+`ReplayStore` (`src/store.ts`): `isRevoked(cid)`, `revoke(cid)`, `consumeNonce(iss, nonce, exp, now)`,
+`purgeExpired(now)`. Implementations: `MemoryReplayStore`, and `SqliteReplayStore` on `node:sqlite`
+(entry point `ucan-varsig-eip712/sqlite`, WAL + `synchronous=FULL`; tested across close/reopen and a
+SIGKILL'd writer).
+
+- Revocation is by **delegation CID** (CIDv1 of the envelope). Checked for every `prf` entry after it
+  verifies (`revoked`, with `proofIndex`); `verify()` on a single delegation also returns `revoked`.
+- Replay: an invocation's `(iss, nonce)` is single-use. The pair is consumed **only after every other check
+  passed**, so a rejected invocation never burns a nonce; the second valid presentation is `replayed`.
+- `purgeExpired(now)` drops pairs with `exp ≤ now` (those invocations are `expired` anyway); `exp: null`
+  pairs are kept forever.
+- No store in the context = stateless verification (no `revoked` / `replayed`).
+
+### 6.3 Policy interpretation (G-18 … G-21, consolidated)
+
+Each row quotes the delegation 1.0.0 text (pinned `1cb32dbc`) that leaves room for two readings, the
+reading this profile implements, and the vector that pins it. Wallet-facing consequences are in
+[docs/WALLET-POL-UX.md](docs/WALLET-POL-UX.md).
+
+| Gap | Spec text | Two readings | Profile reading | Consequence |
+|---|---|---|---|---|
+| G-18 | "Literal inequality (`!=`) is equivalent to `["not", ["==", selector, value]]`" vs §Selectors "If a selector cannot be resolved … the associated statement MUST return false" | missing path under `!=`: `not(false) = true`, or the statement is false | **false** — the selector rule applies to every statement, `!=` included; `["not", ["==", …]]` written out still inverts | `!=` can never be satisfied by leaving a field out; `not ==` can |
+| G-19 | "`any` extends `or` over collections" and "`or` … An empty array MUST be treated as true" | `any` over `[]` true (literal `or`) or false (existential) | `any` over empty = **false**; `all` over empty = **true** | an empty list never satisfies an "at least one" constraint |
+| G-20 | `[]` "Expands out all of the children that match the remaining path" | children that fail the rest of the path are filtered out, or the selection fails | **no filtering** — one child that fails to resolve fails the selection (statement false); use `?` to opt in to `null` | `["all", ".to[].amount", …]` cannot be bypassed by an element without `amount` |
+| G-21 | `<`…`>=` take `integer \| float`; "Numeric inequalities MUST be agnostic to numeric type" and the 53-bit note on `nbf`/`exp` | decimal strings / JS numbers for 18-decimal amounts | ints, bigints and floats compare **exactly** (no float rounding of bigints); **strings are never numbers** → comparison false | spend caps in `args` MUST be integer minor units (DAG-CBOR bigint above 2^53), never `"1.5"` or `"1500000000000000000"` |
 
 ## 7. Known gaps (this profile)
 
@@ -185,6 +257,16 @@ Spend caps in `args` should be integer minor units (`amount: 1500000000000000000
 | G-19 | `any` "extends `or`", and empty `or` is true | `any` over an empty collection is false; `all` over empty is true |
 | G-20 | `[]` "expands out all of the children that match": filter or fail? | no filtering — a child that fails to resolve fails the whole selection |
 | G-21 | 18-decimal amounts vs number types; decimal strings | ints/bigints/floats compare exactly; strings are never numbers; use integer minor units in `args` |
+| G-22 | No varsig payload-encoding code for "EIP-712 digest as WebAuthn challenge" | `0xE71A` placeholder in the P-256 header (§4.2) |
+| G-23 | No varsig layout for a WebAuthn signature (needs authenticatorData + clientDataJSON alongside `r ‖ s`) | DAG-CBOR `{a, c, s}` as the signature bytes (§4.2) |
+| G-24 | secp256k1 header predates varsig bd561db's `0xEC` ECDSA discriminant | kept as is for vector stability; align after varsig#27 |
 
-Other open items (G-02…G-13, G-17) are listed in `docs/SPEC-OUTLINE.md` §7 and the README. Upstream issue
-drafts for EIP-712 domain, G-01, G-14, G-15 and G-16 are in `docs/upstream-issues/` — **not posted**.
+Other open items (G-02…G-13, G-17) are listed in `docs/SPEC-OUTLINE.md` §7 and the README.
+
+Upstream issues (filed 2026-12-27, open): [ChainAgnostic/varsig#25](https://github.com/ChainAgnostic/varsig/issues/25)
+(EIP-712 domain), [#26](https://github.com/ChainAgnostic/varsig/issues/26) (G-01 `verifyingContract`),
+[#27](https://github.com/ChainAgnostic/varsig/issues/27) (G-15 EIP-712 encoding code),
+[#28](https://github.com/ChainAgnostic/varsig/issues/28) (G-16 header commitment),
+[ucan-wg/delegation#29](https://github.com/ucan-wg/delegation/issues/29) (G-14 `prf`). As of
+2026-12-27 21:10 KST none has a comment yet, so no design change was taken from review. Drafts remain in
+`docs/upstream-issues/`.

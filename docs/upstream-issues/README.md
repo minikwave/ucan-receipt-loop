@@ -1,4 +1,6 @@
-# Upstream issue drafts (NOT posted)
+# Upstream issue drafts (filed 2026-12-27)
+
+> Filed as [ChainAgnostic/varsig#25](https://github.com/ChainAgnostic/varsig/issues/25) (EIP-712 domain), [#26](https://github.com/ChainAgnostic/varsig/issues/26) (G-01), [#27](https://github.com/ChainAgnostic/varsig/issues/27) (G-15), [#28](https://github.com/ChainAgnostic/varsig/issues/28) (G-16) and [ucan-wg/delegation#29](https://github.com/ucan-wg/delegation/issues/29) (G-14). As of 2026-12-27 21:10 KST none has a comment, so no design change was taken from review. The text below is the original pre-filing note.
 
 These are ready-to-post issue bodies for the spec gaps found while building M1. **None of them has been posted.** They will be filed only after the repository owner approves each one; until then they live here so reviewers can read the exact wording.
 

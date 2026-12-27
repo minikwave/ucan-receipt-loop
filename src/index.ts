@@ -6,3 +6,6 @@ export * from './invocation.ts';
 export * from './verify-invocation.ts';
 export { evaluatePolicy, validatePolicy, evalStatement, select, parseSelector, globMatch, deepEqual, cmpNum, PolicyError, type PolicyResult } from './policy.ts';
 export { webauthnChallenge, verifyWebAuthnAssertion, verifyWebAuthnTypedData, parseAuthenticatorData, base64url, type WebAuthnAssertion, type WebAuthnResult } from './webauthn.ts';
+export * from './didkey.ts';
+export * from './signer.ts';
+export * from './store.ts';

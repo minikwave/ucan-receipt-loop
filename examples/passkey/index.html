@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ucan-varsig — passkey capture (WebAuthn P-256 over an EIP-712 digest)</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  textarea { width: 100%; font: 12px ui-monospace, monospace; }
+  button { font: inherit; padding: .4rem .9rem; margin: .3rem .3rem .3rem 0; }
+  code, pre { font: 12px ui-monospace, monospace; }
+  pre { background: #f4f4f4; padding: .7rem; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  .err { color: #a00; }
+</style>
+</head>
+<body>
+<h1>Passkey capture</h1>
+<p>Static, dependency-free demo for the <code>ucan-varsig-eip712</code> WebAuthn P-256 profile (SPEC.md §4.2).
+It creates a passkey, asks it to sign <b>the EIP-712 digest as the WebAuthn challenge</b>, and prints the result
+in the <code>vectors/webauthn</code> vector format. Nothing is sent anywhere. Serve it over <code>https://</code>
+or <code>http://localhost</code> (WebAuthn needs a secure context); the RP ID is the page's hostname.</p>
+<ol>
+  <li>Produce the input: <code>npx ucan-varsig digest vectors/webauthn/VW-001.json &gt; digest.json</code> (or any delegation / invocation file) and paste it below.</li>
+  <li><b>Create passkey</b> (once), then <b>Sign digest</b>.</li>
+  <li>Save the output as <code>capture.json</code> and check it: <code>node examples/passkey/verify-capture.ts capture.json</code>.</li>
+</ol>
+<label for="in">Input: <code>{ "typedData": …, "digest": "0x…" }</code></label>
+<textarea id="in" rows="10" placeholder='{"typedData": {...}, "digest": "0x..."}'></textarea>
+<div>
+  <button id="create">Create passkey</button>
+  <button id="sign">Sign digest</button>
+</div>
+<p id="status"></p>
+<pre id="out"></pre>
+<script type="module" src="./passkey.js"></script>
+</body>
+</html>

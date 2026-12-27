@@ -11,7 +11,7 @@
 //   payload_mismatch   clientData.challenge != base64url(EIP-712 digest)
 //   signature_mismatch UP flag not set; high-S; P-256 signature over authenticatorData ‖ SHA-256(clientDataJSON) fails
 //   valid
-// Integration into the UCAN envelope (P-256 varsig header, did:key issuer binding) is still TODO.
+// Envelope integration (P-256 varsig header, did:key issuer binding, mixed chains): src/signer.ts, SPEC.md §4.2.
 import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { utf8ToBytes, concatBytes, fromHex, toHex0x, equalBytes } from './bytes.ts';

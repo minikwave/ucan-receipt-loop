@@ -27,6 +27,8 @@ try {
   }
   writeFileSync(join(app, 'check.mjs'), "import * as m from 'ucan-varsig-eip712'; if (typeof m.verifyInvocation !== 'function' || m.INVOCATION_TAG !== 'ucan/inv@1.0.0') process.exit(1); console.log('import ok: ' + Object.keys(m).length + ' exports');");
   console.log(sh(process.execPath, ['check.mjs'], app).trim());
+  writeFileSync(join(app, 'sqlite.mjs'), "import { SqliteReplayStore } from 'ucan-varsig-eip712/sqlite'; import { MemoryReplayStore, VARSIG_WEBAUTHN_P256 } from 'ucan-varsig-eip712'; const s = new SqliteReplayStore(':memory:'); const n = new Uint8Array([1]); if (!s.consumeNonce('did:x', n, null, 0) || s.consumeNonce('did:x', n, null, 0) || !new MemoryReplayStore() || VARSIG_WEBAUTHN_P256.length !== 10) process.exit(1); s.close(); console.log('subpath ok: ucan-varsig-eip712/sqlite');");
+  console.log(sh(process.execPath, ['--no-warnings', 'sqlite.mjs'], app).trim());
   writeFileSync(join(app, 'consumer.ts'), "import { verifyInvocation, type InvocationVerifyResult } from 'ucan-varsig-eip712';\nconst f: typeof verifyInvocation = verifyInvocation; const r: InvocationVerifyResult | null = null; void f; void r;\n");
   writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', strict: true, noEmit: true, types: [] }, files: ['consumer.ts'] }));
   sh(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', '.'], app);

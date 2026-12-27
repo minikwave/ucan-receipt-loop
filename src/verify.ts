@@ -1,11 +1,10 @@
 // Deterministic verifier: one state per call (SPEC-OUTLINE §2.5) plus the delegation-level time and
 // audience checks needed by the M1 vectors (rule ids aligned with §3.7: EXPIRED, AUDIENCE_MISMATCH).
 import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { keccak, toHex0x, equalBytes, concatBytes, fromHex } from './bytes.ts';
+import { keccak, toHex0x, concatBytes, fromHex } from './bytes.ts';
 import { digest, type TypedData } from './eip712.ts';
 import {
   DELEGATION_TYPES,
-  VARSIG_EIP712_SECP256K1,
   MalformedError,
   decodeEnvelope,
   envelopeCid,
@@ -15,6 +14,8 @@ import {
   type DelegationPayload,
   type Domain,
 } from './delegation.ts';
+import { checkSignature, profileOf, type SignerProfile, type WebAuthnContext } from './signer.ts';
+import type { ReplayStore } from './store.ts';
 
 export type State =
   | 'valid'
@@ -24,7 +25,8 @@ export type State =
   | 'malformed'
   | 'expired'
   | 'not_yet_valid'
-  | 'audience_mismatch';
+  | 'audience_mismatch'
+  | 'revoked';
 
 export const STATES: readonly State[] = [
   'valid',
@@ -35,6 +37,7 @@ export const STATES: readonly State[] = [
   'expired',
   'not_yet_valid',
   'audience_mismatch',
+  'revoked',
 ];
 
 export interface VerifyContext {
@@ -43,6 +46,10 @@ export interface VerifyContext {
   expectedDomain: Domain;
   /** DID of the service evaluating the delegation; omitted = audience not checked. */
   expectedAudience?: string;
+  /** Expected origin / RP ID for WebAuthn P-256 signers. Required to accept a P-256 issuer. */
+  webauthn?: WebAuthnContext;
+  /** Revocation store; a delegation whose CID is revoked → `revoked` (checked last). */
+  store?: Pick<ReplayStore, 'isRevoked'>;
 }
 
 export interface VerifyInput {
@@ -58,6 +65,8 @@ export interface VerifyResult {
   digest?: string;
   issuerAddress?: string;
   recoveredAddress?: string;
+  /** Signer profile chosen by the varsig header. */
+  profile?: SignerProfile;
   display?: { issuer: string; audience: string; subject: string | null; command: string; notBefore: number | null; expiry: number | null; limit: string | null };
 }
 
@@ -132,7 +141,8 @@ function display(p: DelegationPayload): VerifyResult['display'] {
 
 /**
  * Check order (first failure wins, so the state is deterministic):
- *   malformed -> domain_mismatch -> payload_mismatch -> signature_mismatch -> expired / not_yet_valid -> audience_mismatch
+ *   malformed -> domain_mismatch -> payload_mismatch -> signature_mismatch -> expired / not_yet_valid -> audience_mismatch -> revoked
+ * The varsig header picks the signer profile (src/signer.ts): secp256k1/EIP-712 (did:pkh) or P-256/WebAuthn (did:key).
  */
 export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
   let env;
@@ -143,8 +153,8 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
     throw e;
   }
   const cid = envelopeCid(input.envelope);
-  if (!equalBytes(env.header, VARSIG_EIP712_SECP256K1)) {
-    return { state: 'malformed', reason: 'unexpected varsig header (expected EIP-712 secp256k1 profile)', cid };
+  if (!profileOf(env.header)) {
+    return { state: 'malformed', reason: 'unknown varsig header (accepted: EIP-712 secp256k1, WebAuthn P-256)', cid };
   }
   const p = env.payload;
   const expectedMsg = payloadToMessage(p);
@@ -176,14 +186,16 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
     return { state: 'malformed', reason: `typed data cannot be encoded: ${(e as Error).message}`, cid };
   }
   const digestHex = toHex0x(d);
-  const issuerAddress = addressFromDid(p.iss);
-  if (!issuerAddress) return { state: 'malformed', reason: 'iss is not a did:pkh:eip155 address DID', cid, digest: digestHex };
-  const rec = recoverAddress(d, env.signature);
-  if ('error' in rec) return { state: 'signature_mismatch', reason: rec.error, cid, digest: digestHex, issuerAddress };
-  if (rec.address !== issuerAddress) {
-    return { state: 'signature_mismatch', reason: 'recovered signer is not the issuer', cid, digest: digestHex, issuerAddress, recoveredAddress: rec.address };
+  const sc = checkSignature(env.header, env.signature, d, p.iss, ctx.webauthn);
+  if (!sc.ok) {
+    const r: VerifyResult = { state: sc.state, reason: sc.reason, cid, digest: digestHex };
+    if (sc.issuerAddress) r.issuerAddress = sc.issuerAddress;
+    if (sc.recoveredAddress) r.recoveredAddress = sc.recoveredAddress;
+    return r;
   }
-  const base = { cid, digest: digestHex, issuerAddress, recoveredAddress: rec.address, display: display(p) };
+  const base: Omit<VerifyResult, 'state' | 'reason'> = { cid, digest: digestHex, profile: sc.profile, display: display(p) };
+  if (sc.issuerAddress) base.issuerAddress = sc.issuerAddress;
+  if (sc.recoveredAddress) base.recoveredAddress = sc.recoveredAddress;
 
   // Time bounds: valid on [nbf, exp). exp is treated as EXCLUSIVE (our reading; gap G-11).
   if (p.exp !== null && ctx.now >= p.exp) return { state: 'expired', reason: `now ${ctx.now} >= exp ${p.exp}`, ...base };
@@ -191,7 +203,8 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
   if (ctx.expectedAudience !== undefined && p.aud !== ctx.expectedAudience) {
     return { state: 'audience_mismatch', reason: `aud ${p.aud} != expected ${ctx.expectedAudience}`, ...base };
   }
-  return { state: 'valid', reason: 'signature recovers the issuer; typed data matches payload; domain and time bounds ok', ...base };
+  if (ctx.store?.isRevoked(cid)) return { state: 'revoked', reason: `delegation ${cid} is revoked`, ...base };
+  return { state: 'valid', reason: 'signature binds the issuer; typed data matches payload; domain and time bounds ok', ...base };
 }
 
 export function normalise(v: unknown): unknown {
