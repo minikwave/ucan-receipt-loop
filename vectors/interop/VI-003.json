@@ -1,0 +1,142 @@
+{
+  "vectorId": "VI-003",
+  "schemaVersion": "m1-eip712-0.1.0",
+  "synthetic": true,
+  "category": "interop-real-signer",
+  "title": "ethers v6 signTypedData: 18-decimal cap above 2^53 (account 2)",
+  "description": "Signature produced by ethers 6.18.0 Wallet.signTypedData (eth_signTypedData_v4 equivalent) from the public test mnemonic; must verify valid and recover 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC.",
+  "specRefs": [
+    "EIP-712 / eth_signTypedData_v4",
+    "docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)"
+  ],
+  "context": {
+    "now": 1799150400,
+    "expectedAudience": "did:example:agent",
+    "expectedDomain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    }
+  },
+  "input": {
+    "envelope": "0x825841cfe50f2b5ac9c78681690d57de64082c06ae12f9c5ccdfdbc9f47046f95194553c0514b3d60bedc13d94b263fb25ffcf7b6b297870010cc239e02ee6e51126d11ba26168483401e7011b92ce036e7563616e2f646c6740312e302e30a863617564716469643a6578616d706c653a6167656e7463636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783363343463646464623661393030666132623538356464323939653033643132666134323933626363706f6c806373756278406469643a706b683a6569703135353a3331343135393a307833633434636464646236613930306661326235383564643239396530336431326661343239336263646d657461a1666c696d697473a4656173736574655553444643676e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6d77696e646f775365636f6e64731a000151806e6d6178416d6f756e744d696e6f7275313233343536373839303132333435363738393031656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303033",
+    "typedData": {
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ],
+        "UcanDelegation": [
+          {
+            "name": "payloadHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "iss",
+            "type": "string"
+          },
+          {
+            "name": "aud",
+            "type": "string"
+          },
+          {
+            "name": "sub",
+            "type": "string"
+          },
+          {
+            "name": "cmd",
+            "type": "string"
+          },
+          {
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "asset",
+            "type": "string"
+          },
+          {
+            "name": "network",
+            "type": "string"
+          },
+          {
+            "name": "maxAmountMinor",
+            "type": "uint256"
+          },
+          {
+            "name": "windowSeconds",
+            "type": "uint64"
+          },
+          {
+            "name": "nbf",
+            "type": "uint64"
+          },
+          {
+            "name": "exp",
+            "type": "uint64"
+          },
+          {
+            "name": "nonce",
+            "type": "string"
+          },
+          {
+            "name": "prf",
+            "type": "string[]"
+          }
+        ]
+      },
+      "primaryType": "UcanDelegation",
+      "domain": {
+        "name": "UCAN",
+        "version": "1",
+        "chainId": 314159,
+        "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "message": {
+        "payloadHash": "0x4adc909fb4acf3089cd511b83dbdad9a5933064e8a5daff3ee9266a8f811b6ac",
+        "iss": "did:pkh:eip155:314159:0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "aud": "did:example:agent",
+        "sub": "did:pkh:eip155:314159:0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+        "cmd": "/filecoin-pay/usdfc/spend",
+        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
+        "asset": "USDFC",
+        "network": "filecoin-calibration",
+        "maxAmountMinor": "123456789012345678901",
+        "windowSeconds": 86400,
+        "nbf": 0,
+        "exp": 1799539200,
+        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303033",
+        "prf": []
+      }
+    }
+  },
+  "expected": {
+    "state": "valid",
+    "cid": "bafyreifjp756rroh2aihe43bthalwyadxcdio7i7a776audxplcltft3ku",
+    "digest": "0x25a1426663486712962a2d288d45e7fc53f34e77f9ac5046b5acc8d476153781",
+    "recoveredAddress": "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+    "roundTripSameCid": true
+  },
+  "interop": {
+    "signer": "ethers@6.18.0",
+    "method": "Wallet.signTypedData(domain, types, message)",
+    "mnemonic": "test test test test test test test test test test test junk",
+    "derivationPath": "m/44'/60'/0'/0/2",
+    "expectedAddress": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+  }
+}

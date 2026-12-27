@@ -1,0 +1,142 @@
+{
+  "vectorId": "VI-002",
+  "schemaVersion": "m1-eip712-0.1.0",
+  "synthetic": true,
+  "category": "interop-real-signer",
+  "title": "ethers v6 signTypedData: Powerline delegation, no limits (account 1)",
+  "description": "Signature produced by ethers 6.18.0 Wallet.signTypedData (eth_signTypedData_v4 equivalent) from the public test mnemonic; must verify valid and recover 0x70997970C51812dc3A010C7d01b50e0d17dc79C8.",
+  "specRefs": [
+    "EIP-712 / eth_signTypedData_v4",
+    "docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)"
+  ],
+  "context": {
+    "now": 1799150400,
+    "expectedAudience": "did:example:agent",
+    "expectedDomain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    }
+  },
+  "input": {
+    "envelope": "0x8258417cc97d7bb89bd3cd1fae44f8b805f7328599ace1c47fe5941338f8ab9caad27e215213173b650e6229259e66ed666cf45b45e96a4523f7c8902d77ca55e0827b1ba26168483401e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783730393937393730633531383132646333613031306337643031623530653064313764633739633863706f6c8063737562f6656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303032",
+    "typedData": {
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ],
+        "UcanDelegation": [
+          {
+            "name": "payloadHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "iss",
+            "type": "string"
+          },
+          {
+            "name": "aud",
+            "type": "string"
+          },
+          {
+            "name": "sub",
+            "type": "string"
+          },
+          {
+            "name": "cmd",
+            "type": "string"
+          },
+          {
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "asset",
+            "type": "string"
+          },
+          {
+            "name": "network",
+            "type": "string"
+          },
+          {
+            "name": "maxAmountMinor",
+            "type": "uint256"
+          },
+          {
+            "name": "windowSeconds",
+            "type": "uint64"
+          },
+          {
+            "name": "nbf",
+            "type": "uint64"
+          },
+          {
+            "name": "exp",
+            "type": "uint64"
+          },
+          {
+            "name": "nonce",
+            "type": "string"
+          },
+          {
+            "name": "prf",
+            "type": "string[]"
+          }
+        ]
+      },
+      "primaryType": "UcanDelegation",
+      "domain": {
+        "name": "UCAN",
+        "version": "1",
+        "chainId": 314159,
+        "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "message": {
+        "payloadHash": "0x2634fae52dca1df9d74adee7414cf1294c3a1e1df3e9d762a4eb1336d492fd26",
+        "iss": "did:pkh:eip155:314159:0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+        "aud": "did:example:agent",
+        "sub": "",
+        "cmd": "/storage/read",
+        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
+        "asset": "",
+        "network": "",
+        "maxAmountMinor": "0",
+        "windowSeconds": 0,
+        "nbf": 0,
+        "exp": 1799539200,
+        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303032",
+        "prf": []
+      }
+    }
+  },
+  "expected": {
+    "state": "valid",
+    "cid": "bafyreihr5p3x6e2zpgiruzmsomeq76gedz2m5tnouzodisjawtbxujd32u",
+    "digest": "0xc709615fc5673679ac1899e12edb90baaf5b217c8c2c1c8876a9cb13de537772",
+    "recoveredAddress": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "roundTripSameCid": true
+  },
+  "interop": {
+    "signer": "ethers@6.18.0",
+    "method": "Wallet.signTypedData(domain, types, message)",
+    "mnemonic": "test test test test test test test test test test test junk",
+    "derivationPath": "m/44'/60'/0'/0/1",
+    "expectedAddress": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+  }
+}
