@@ -184,7 +184,7 @@ export function buildVectors(): EipVector[] {
     description: 'The network predicate is dropped from pol; policyHash and payloadHash no longer match the signed typed data.',
     envelope: encodeEnvelope(sig, tPol), typedData: td, expected: 'payload_mismatch', extraRefs: ['docs/SPEC-OUTLINE.md §7 G-02'] }));
 
-  const eip191Header = concatBytes(Uint8Array.from([0x34, 0x01, 0xe7, 0x01, 0x1b]), Uint8Array.from([0x91, 0xc3, 0x03]));
+  const eip191Header = concatBytes(Uint8Array.from([0x34, 0x01, 0xec, 0x01, 0xe7, 0x01, 0x1b]), Uint8Array.from([0x91, 0xc3, 0x03]));
   out.push(vector({ id: 'VE-015', category: 'malformed', title: 'Envelope declares a different varsig header (EIP-191)',
     description: 'Algorithm/encoding confusion: the header is not the EIP-712 secp256k1 profile this verifier accepts.',
     envelope: encodeEnvelope(sig, base, eip191Header), typedData: td, expected: 'malformed' }));

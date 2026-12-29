@@ -67,13 +67,21 @@ export const DELEGATION_TYPES: TypedTypes = {
 };
 
 /**
- * varsig v1 header for "secp256k1 + keccak-256 over an EIP-712 digest".
- * PROVISIONAL: 0x34 (varsig) · 0x01 (v1) · 0xe7 (secp256k1 pub) · 0x1b (keccak-256) · 0xe712 (EIP-712 encoding).
- * 0xe712 is NOT a registered multicodec; it mirrors 0xe191 (EIP-191) and is a placeholder until the
- * tag is agreed with ChainAgnostic/varsig (gap G-07/G-15).
+ * varsig v1 header for "ECDSA secp256k1 + keccak-256 over an EIP-712 digest".
+ * Segment layout follows ChainAgnostic/varsig @ bd561db (README §Signature Algorithm:
+ * `0xEC ecdsa-curve multihash`), the same layout VARSIG_WEBAUTHN_P256 (signer.ts) already uses:
+ *   0x34 (varsig) · 0x01 (v1) · 0xEC (ECDSA, LEB128 ec 01) · 0xE7 (secp256k1, e7 01) · 0x1B (keccak-256)
+ *   · 0xE712 (EIP-712 encoding, 92 ce 03)
+ *   = 34 01 ec 01 e7 01 1b 92 ce 03 (10 bytes)
+ * Until 2026-12-29 this header omitted the 0xEC discriminant (34 01 e7 01 1b 92 ce 03), which a
+ * conforming varsig v1 parser reads as an unknown signature algorithm. Envelopes carrying the old
+ * 8-byte header are now rejected as malformed ("unknown varsig header"; test/header.test.ts).
+ * PROVISIONAL: 0xE712 is NOT a registered multicodec; it mirrors 0xE191 (EIP-191) and is a
+ * placeholder until the tag is agreed with ChainAgnostic/varsig (gap G-07/G-15, varsig#27).
  */
 export const VARSIG_EIP712_SECP256K1 = concatBytes(
   Uint8Array.from([0x34, 0x01]),
+  varint(0xec),
   varint(0xe7),
   varint(0x1b),
   varint(0xe712),

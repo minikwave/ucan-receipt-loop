@@ -109,7 +109,7 @@ chain may mix secp256k1/EIP-712 and P-256/WebAuthn signers (`src/signer.ts`). An
 
 | Profile | Header `h` (hex) | Issuer DID | Signature bytes (envelope element 0) |
 |---|---|---|---|
-| `eip712-secp256k1` | `3401e7011b92ce03` | `did:pkh:eip155:<chainId>:<address>` | 65-byte `r ‖ s ‖ v` |
+| `eip712-secp256k1` | `3401ec01e7011b92ce03` | `did:pkh:eip155:<chainId>:<address>` | 65-byte `r ‖ s ‖ v` |
 | `webauthn-p256` | `3401ec018024129ace03` | `did:key:zDn…` (P-256) | DAG-CBOR `{ "a": authenticatorData, "c": clientDataJSON, "s": r ‖ s }` |
 
 A header / DID-method mismatch (did:key under the secp256k1 header, did:pkh under the P-256 header) is
