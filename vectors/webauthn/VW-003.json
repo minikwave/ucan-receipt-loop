@@ -1,0 +1,131 @@
+{
+  "vectorId": "VW-003",
+  "schemaVersion": "m1-webauthn-0.1.0",
+  "synthetic": true,
+  "category": "wrong-challenge",
+  "title": "challenge is a different digest",
+  "description": "Authenticator signed a challenge that is not this delegation's digest (validly signed).",
+  "specRefs": [
+    "W3C WebAuthn Level 3 — §6.1 authenticator data, §5.8.1 CollectedClientData, §7.2 verifying an authentication assertion",
+    "docs/SPEC-OUTLINE.md §2.4 (WebAuthn P-256 profile), §2.5 (states); gap G-07",
+    "EIP-712 — the challenge is the typed-data digest of the UcanDelegation"
+  ],
+  "context": {
+    "expectedDomain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    },
+    "rpId": "wallet.example",
+    "origin": "https://wallet.example"
+  },
+  "input": {
+    "typedData": {
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ],
+        "UcanDelegation": [
+          {
+            "name": "payloadHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "iss",
+            "type": "string"
+          },
+          {
+            "name": "aud",
+            "type": "string"
+          },
+          {
+            "name": "sub",
+            "type": "string"
+          },
+          {
+            "name": "cmd",
+            "type": "string"
+          },
+          {
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "asset",
+            "type": "string"
+          },
+          {
+            "name": "network",
+            "type": "string"
+          },
+          {
+            "name": "maxAmountMinor",
+            "type": "uint256"
+          },
+          {
+            "name": "windowSeconds",
+            "type": "uint64"
+          },
+          {
+            "name": "nbf",
+            "type": "uint64"
+          },
+          {
+            "name": "exp",
+            "type": "uint64"
+          },
+          {
+            "name": "nonce",
+            "type": "string"
+          }
+        ]
+      },
+      "primaryType": "UcanDelegation",
+      "domain": {
+        "name": "UCAN",
+        "version": "1",
+        "chainId": 314159,
+        "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "message": {
+        "payloadHash": "0x0719a572afa0ff113476d97424e64fe41a9c15eb5131a08c6ea8b57447f6222b",
+        "iss": "did:key:zDnaewdGB9aAvdNAGzFA4Df99n6m9wbF5DCEKWqvMKTXP4hnp",
+        "aud": "did:example:agent",
+        "sub": "did:key:zDnaewdGB9aAvdNAGzFA4Df99n6m9wbF5DCEKWqvMKTXP4hnp",
+        "cmd": "/filecoin-pay/usdfc/spend",
+        "policyHash": "0x538fac2182aae6ded42b91d59717dc045ce6306a66f3f413a1c56502827396f3",
+        "asset": "USDFC",
+        "network": "filecoin-calibration",
+        "maxAmountMinor": "1000000000000000000",
+        "windowSeconds": 604800,
+        "nbf": 1798934400,
+        "exp": 1799539200,
+        "nonce": "0x73796e7468657469632d776562617574686e2d6e6f6e63652d30303031"
+      }
+    },
+    "authenticatorData": "0xf34f7fb99d0c0e35e4dcd9e337700bbc66bbc64ead5e3f674968feac210344550500000001",
+    "clientDataJSON": "0x7b2274797065223a22776562617574686e2e676574222c226368616c6c656e6765223a2232536d4b454e477763316733334576595861786b477738383779656b666c315470553876503173767a5f6f222c226f726967696e223a2268747470733a2f2f77616c6c65742e6578616d706c65222c2263726f73734f726967696e223a66616c73657d",
+    "signature": "0x30450221009f8d0d5bb11990f6f092f2b1567c6e45198f1f147ccce34eea4f000fa64a398402206d04b10b8e69855ba7966cd53343bcfb33866b1ac955c94be7e1019725870f72",
+    "publicKey": "0x04cf7f0d574cb90721401dfc743a369924894aaa978e43a30f68fcc796ef6d2c19c7813870eb4da7573252af77dd2012e70688e9d401ea374d224bad3ea570b77b"
+  },
+  "expected": {
+    "state": "payload_mismatch",
+    "digest": "0x3823f507338ed0419c38570ee4fc59e5be44d2ab503e3b4426fa517dcae7dc69"
+  }
+}

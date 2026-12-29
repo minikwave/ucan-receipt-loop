@@ -1,0 +1,129 @@
+{
+  "vectorId": "VN-028",
+  "schemaVersion": "m1-invocation-0.1.0",
+  "synthetic": true,
+  "category": "policy",
+  "title": "all: one element over the per-payee cap",
+  "description": "Same delegation as VN-027; payees[1].amount = 1001 makes \"all\" false.",
+  "specRefs": [
+    "ucan-wg/invocation@0f4c11325af6aca298b565cc19e90009d10e0197 (v1.0.0) — payload iss, sub, aud?, cmd, args, prf, meta?, nonce, exp, iat?, cause?; tag ucan/inv@1.0.0; §Proofs / §Proof Chains",
+    "ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816 (v1.0.0) — chain alignment (aud of each proof = iss of next), time bounds",
+    "EIP-712 — typed structured data hashing and signing",
+    "SPEC.md §3 (UcanInvocation typed data), §5 (verifier status order)",
+    "ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816 §Policy (comparisons, glob, connectives, quantification, selectors, validation)"
+  ],
+  "context": {
+    "now": 1799150400,
+    "expectedDomain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314159,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    },
+    "expectedExecutor": "did:example:filecoin-pay-executor"
+  },
+  "input": {
+    "envelope": "0x825841aff9caeaf67f90fa81b58fbcc0013e5b37d6c151ab74773624575cc4ced4eff72b2a0cbb2b35790b128e944b60f547be4239549885790bec2ed9fa0db8983a881ca261684a3401ec01e7011b92ce036e7563616e2f696e7640312e302e30a86361756478216469643a6578616d706c653a66696c65636f696e2d7061792d6578656375746f7263636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b3cdc6c6369737378406469643a706b683a6569703135353a3331343135393a3078336236383238333064386564383133333665343035363161613439396133653739393034653166616370726681d82a58250001711220530262f9d7745e7d9c9ada13a1e854e711ccc7ab6af33606ac3978609a2bfb156373756278406469643a706b683a6569703135353a3331343135393a3078373334376530653865363635643832616433653231393233656165653939386665306335626130336461726773a16670617965657382a264616464726666343130666166616d6f756e740aa264616464726666343130666266616d6f756e741903e9656e6f6e6365581a73796e7468657469632d696e762d6e6f6e63652d706f6c2d3132",
+    "typedData": {
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ],
+        "UcanInvocation": [
+          {
+            "name": "payloadHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "iss",
+            "type": "string"
+          },
+          {
+            "name": "sub",
+            "type": "string"
+          },
+          {
+            "name": "aud",
+            "type": "string"
+          },
+          {
+            "name": "cmd",
+            "type": "string"
+          },
+          {
+            "name": "argsHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "prf",
+            "type": "string[]"
+          },
+          {
+            "name": "nonce",
+            "type": "string"
+          },
+          {
+            "name": "exp",
+            "type": "uint64"
+          },
+          {
+            "name": "iat",
+            "type": "uint64"
+          },
+          {
+            "name": "cause",
+            "type": "string"
+          }
+        ]
+      },
+      "primaryType": "UcanInvocation",
+      "domain": {
+        "name": "UCAN",
+        "version": "1",
+        "chainId": 314159,
+        "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "message": {
+        "payloadHash": "0xc2849e993f0cbe31c142570689f743c8f3fca7a81ed49c42c24f1b3e9ce86e00",
+        "iss": "did:pkh:eip155:314159:0x3b682830d8ed81336e40561aa499a3e79904e1fa",
+        "sub": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
+        "aud": "did:example:filecoin-pay-executor",
+        "cmd": "/filecoin-pay/usdfc/spend",
+        "argsHash": "0x04632694cf85d891da0c07a07c2f32ef0289536ca0213e8837abd08abb692b87",
+        "prf": [
+          "bafyreictajrptv3ulz6zzgw2coq6qvhhchgmpk3k6m3anlbzpbqjuk73cu"
+        ],
+        "nonce": "0x73796e7468657469632d696e762d6e6f6e63652d706f6c2d3132",
+        "exp": 1799150700,
+        "iat": 0,
+        "cause": ""
+      }
+    },
+    "proofs": {
+      "bafyreictajrptv3ulz6zzgw2coq6qvhhchgmpk3k6m3anlbzpbqjuk73cu": "0x82584141297c2e37189be8ea5bb9bb5b96e8ca0bb60dee90f4fa8ea3aad50b610dca3602bd85e5714e6daec2e0e55e3842090a54bde9e375adb4fd7b2e21db5fa9c82a1ba261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a76361756478406469643a706b683a6569703135353a3331343135393a30783362363832383330643865643831333336653430353631616134393961336537393930346531666163636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363706f6c828363616c6c672e70617965657383623c3d672e616d6f756e741903e88363616e79672e70617965657383646c696b65652e616464726666343130662a6373756278406469643a706b683a6569703135353a3331343135393a307837333437653065386536363564383261643365323139323365616565393938666530633562613033656e6f6e63654b646c672d706f6c2d616c6c"
+    }
+  },
+  "expected": {
+    "state": "policy_violation",
+    "cid": "bafyreignpylkikc7qr4thmev2rp4enrh6uxq3kj32xwth7onk33clkeesq",
+    "digest": "0xf245fc36a7526c7516f85a5328c00ecdffc740637a8b9ab50222a5435bf13894",
+    "recoveredAddress": "0x3b682830d8ed81336e40561aa499a3e79904e1fa",
+    "proofIndex": 0,
+    "policyEvaluated": true
+  }
+}

@@ -78,10 +78,12 @@ UcanDelegation(
   uint64  windowSeconds,   // readable window                                <- G-03
   uint64  nbf,             // 0 when absent          <- payload.nbf
   uint64  exp,             // 0 when null (G-06)     <- payload.exp
-  string  nonce,           // hex of the bytes nonce <- payload.nonce (G-05)
-  string[] prf             // proof CIDs in order    <- payload.prf  (G-08)
+  string  nonce            // hex of the bytes nonce <- payload.nonce (G-05)
+  // (M1: the former `string[] prf` was removed — delegation v1.0.0 has no prf; G-14, see SPEC.md §3.1)
 )
 
+// SUPERSEDED in M1 by SPEC.md §3.2 (invocation v1.0.0 flat payload: iss, sub, aud?, cmd, args, prf, meta?, nonce, exp, iat?, cause?).
+// Kept below as the v0.1.1-era draft for history.
 UcanInvocation(
   bytes32 payloadHash,     // keccak256(canonical DAG-CBOR invocation payload, including auth.scope)
   string  iss,             // invoker  = outermost proof iss  (invocation@0.1.1 §5.2.4)
@@ -108,7 +110,7 @@ UcanInvocation(
 
 ### 2.4 WebAuthn (P-256) varsig profile
 
-- **Challenge** = the same payload commitment, domain-separated: `challenge = SHA-256("ucan-receipt-loop:webauthn:v1" || payloadHash)` (exact construction fixed in M1 with the WG — gap G-07).
+- **Challenge** = the EIP-712 digest of the typed data (`clientData.challenge = base64url(digest)`); the digest is already domain-separated by `\x19\x01 ‖ domainSeparator`. Implemented on `m1/varsig-eip712` (`src/webauthn.ts`); replaces the earlier `SHA-256("ucan-receipt-loop:webauthn:v1" || payloadHash)` draft. Exact construction to be confirmed with the WG — gap G-07.
 - `clientDataJSON.type` MUST be `"webauthn.get"`; `clientDataJSON.challenge` MUST equal base64url(challenge).
 - Origin / RP ID: `origin` must match the configured service origin and `authenticatorData.rpIdHash` must equal `SHA-256(rpId)` (mismatch → `domain_mismatch`).
 - Flags: user-present (UP) MUST be set. user-verified is OPTIONAL and reported, not required.
@@ -427,7 +429,7 @@ Observed while reading the public drafts on 2026-12-24. Each becomes an upstream
 | G-04 | `pol` is not covered by the readable scalars; how much of `pol` must be shown to the signer? | delegation Policy / EIP-712 | `policyHash` + optional human summary in `meta`; disclosure of the gap to the signer |
 | G-05 | `nonce` is `Bytes` in the delegation payload but typed data needs a scalar | delegation payload / EIP-712 | fix the mapping (`bytes` ↔ hex string vs `bytes32`) and a maximum length |
 | G-06 | `exp` is `Integer \| null` (53-bit in JS) while EIP-712 uses `uint64` | delegation payload / EIP-712 | disallow `null` in the typed-data profile, or a sentinel + explicit `hasExpiry` flag; document the 53-bit JSON bound |
-| G-07 | WebAuthn varsig: challenge construction, clientDataJSON hashing, origin/RP ID binding, UP/UV flags, and the varsig v1 algorithm tag for P-256/WebAuthn | ChainAgnostic/varsig | normative profile: `challenge = SHA-256(domain-sep \|\| payloadHash)`, `type = webauthn.get`, RP ID hash check, varsig v1 header tag for P-256 |
+| G-07 | WebAuthn varsig: challenge construction, clientDataJSON hashing, origin/RP ID binding, UP/UV flags, and the varsig v1 algorithm tag for P-256/WebAuthn | ChainAgnostic/varsig | normative profile: `challenge = EIP-712 digest` (M1 implementation; earlier draft `SHA-256(domain-sep \|\| payloadHash)`), `type = webauthn.get`, RP ID hash check, varsig v1 header tag for P-256 |
 | G-08 | CID links inside typed data (string CID vs multihash bytes32) and ordering of `prf` | EIP-712 profile / delegation | carry CIDs as strings in the order they appear in the payload; round-trip CID invariant is a test |
 | G-09 | How implementers compare two `pol` trees to decide "attenuated" (widening check) is unspecified | delegation Policy | a normative comparison subset or explicit statement that semantic policy inclusion is not decidable in general and is left to the executor |
 | G-10 | Invocation `auth.scope` is signed separately from `run`; how typed data covers both | invocation v0.1.1 §4–5 | `payloadHash` commits the whole invocation payload including `auth.scope`; scalars mirror `run` |
