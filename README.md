@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Status: draft v0](https://img.shields.io/badge/status-draft%20v0-lightgrey.svg)
 
 > **Status: spec-first scaffold (draft v0) + M1 work in progress.**
-> This repository holds a README, a specification outline, a JSON Schema, three hand-authored synthetic example vectors and a small validator, and — new on branch `m1/varsig-eip712` — a first, partial `ucan-varsig-eip712` codec (EIP-712 secp256k1 delegations **and invocations** with a proof-chain verifier and UCAN policy (`pol`) evaluation, WebAuthn P-256 signers in the UCAN envelope via a P-256 varsig header and `did:key` issuers, mixed secp256k1/P-256 chains, a revocation + nonce-replay store (in-memory and SQLite)) with 15 secp256k1 delegation vectors, 32 invocation vectors (16 of them policy vectors), 16 WebAuthn vectors and 3 real-signer (ethers v6 `signTypedData`) interop vectors, plus a consolidated [SPEC.md](SPEC.md). There is no receipt verifier, no interop runner and no Filecoin Pay reference flow yet. See [M1 status](#m1-status-ucan-varsig-eip712-work-in-progress) for exactly what is and is not done.
+> This repository holds a README, a specification outline, a JSON Schema, three hand-authored synthetic example vectors and a small validator, and — merged to `main` on 2026-12-29, tagged `v0.1.0` — a first, partial `ucan-varsig-eip712` codec (EIP-712 secp256k1 delegations **and invocations** with a proof-chain verifier and UCAN policy (`pol`) evaluation, WebAuthn P-256 signers in the UCAN envelope via a P-256 varsig header and `did:key` issuers, mixed secp256k1/P-256 chains, a revocation + nonce-replay store (in-memory and SQLite)) with 15 secp256k1 delegation vectors, 32 invocation vectors (16 of them policy vectors), 16 WebAuthn vectors and 3 real-signer (ethers v6 `signTypedData`) interop vectors, plus a consolidated [SPEC.md](SPEC.md). There is no receipt verifier, no interop runner and no Filecoin Pay reference flow yet. See [M1 status](#m1-status-ucan-varsig-eip712-work-in-progress) for exactly what is and is not done.
 
 **UCAN Receipt Loop** is an open-source specification and test-vector project that closes the execution loop between what a wallet owner delegates and what an AI agent actually does on Filecoin Pay: an EIP-712 varsig codec with wallet-readable typed data and WebAuthn (P-256) support, a finalised UCAN Receipt specification with an evidence-binding profile, an adversarial interop test-vector suite for the JS, Rust and Go UCAN libraries, and an AI-agent reference flow on Filecoin Pay in which a capped USDFC delegation is granted, invoked, validated off-chain, receipted — and refused when the agent tries to exceed it.
 
@@ -101,7 +101,7 @@ The draft of every box is in [`docs/SPEC-OUTLINE.md`](docs/SPEC-OUTLINE.md).
 
 ## M1 status: `ucan-varsig-eip712` (work in progress)
 
-> Started 2026-12-27 on branch `m1/varsig-eip712` (draft PR). This is early M1 work in the open, not the M1 deliverable. All keys, DIDs and signatures are synthetic; nothing makes a network call.
+> Started 2026-12-27 on branch `m1/varsig-eip712`; merged to `main` on 2026-12-29 (PR #1, including PR #2) and tagged `v0.1.0`. All keys, DIDs and signatures are synthetic; nothing makes a network call.
 
 ### Run it
 
@@ -109,7 +109,7 @@ Requires Node **≥ 22.18**. Tests and scripts run the TypeScript sources direct
 
 ```bash
 npm ci
-npm test                 # builds dist/, then node:test — 134 tests: 15 dlg + 32 inv (16 policy) + 16 WebAuthn + 3 interop vectors, mixed-chain + store tests, unit tests
+npm test                 # builds dist/, then node:test — 138 tests: 15 dlg + 32 inv (16 policy) + 16 WebAuthn + 3 interop vectors, mixed-chain + store + header tests, unit tests
 npm run typecheck        # tsc --noEmit (strict, erasable syntax only)
 npx ucan-varsig verify vectors/eip712/VE-001.json          # exit 0 = valid, 2 = not valid, 1 = usage error
 npx ucan-varsig verify vectors/invocation/VN-002.json      # invocation + proof chain (auto-detected by input.proofs)
@@ -120,7 +120,7 @@ npm run gen:vectors      # regenerate all four vector sets (deterministic; tests
 npm run smoke:pack       # npm pack -> install tarball in a temp dir -> run installed `ucan-varsig verify` + TS consumer check
 ```
 
-No hosted CI is configured on purpose (no `.github` workflows); checks run locally (`npm ci && npm test && npm run typecheck && npm run smoke:pack`). Nothing is published to npm and no tag is cut yet.
+No hosted CI is configured on purpose (no `.github` workflows); checks run locally (`npm ci && npm test && npm run typecheck && npm run smoke:pack`). Nothing is published to npm; the code is frozen at the annotated tag `v0.1.0`.
 
 ### Pinned spec revisions (read via the public GitHub API, 2026-12-27)
 
@@ -244,15 +244,15 @@ Profile choices to confirm with the WG (G-07): challenge is the raw EIP-712 dige
 
 | Node | Build | `npm ci && npm test` | `tsc` |
 |---|---|---|---|
-| 22.24.0 | sandbox (linux arm64) | **134 / 134** pass (this commit, incl. build); `smoke:pack` PASS (incl. `/sqlite` subpath) | clean |
-| 24.24.0 | official `node-v24.24.0-linux-arm64.tar.gz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **134 / 134** pass (this commit, re-run 2026-12-27); `smoke:pack` PASS (incl. `/sqlite` subpath) | clean |
+| 22.24.0 | official `node-v22.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **138 / 138** pass (re-run 2026-12-29 on `04c7ec2`, the merged tree; `npm ci && npm test` builds `dist/`); `smoke:pack` PASS (incl. `/sqlite` subpath); `validate-vectors.py` PASS 3/3, 42/42 | clean |
+| 24.24.0 | official `node-v24.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **138 / 138** pass (re-run 2026-12-29 on `04c7ec2`, the merged tree); `smoke:pack` PASS (incl. `/sqlite` subpath) | clean |
 | 20.x | not run — below `engines` (needs ≥ 22.18 for built-in type stripping) | — | — |
 
 ### M1 acceptance criteria — met vs TODO
 
 | Criterion (SPEC-OUTLINE §2.6) | Status |
 |---|---|
-| `npm ci && npm test` passes on Node 22 and 24 | **met locally** for this commit on Node 22.24.0 (134/134) and Node 24.24.0 (134/134, official nodejs.org build, SHA-256 checked); no hosted CI by design |
+| `npm ci && npm test` passes on Node 22 and 24 | **met locally** on Node 22.24.0 (138/138) and Node 24.24.0 (138/138), re-run 2026-12-29 on the merged tree (`04c7ec2`, linux x64, official nodejs.org builds, SHA-256 checked); no hosted CI by design |
 | ≥ 10 secp256k1 EIP-712 vectors | **met** (15) |
 | ≥ 10 P-256 WebAuthn vectors | **met** (16) |
 | DAG-CBOR → EIP-712 → DAG-CBOR round-trips to the same CID | **met for the vectors here**, with a sidecar for `pol`/`meta`; known lossy cases (explicit `nbf: 0`, explicit `exp: 0`) are documented and tested as failing |
@@ -262,7 +262,7 @@ Profile choices to confirm with the WG (G-07): challenge is the raw EIP-712 dige
 | SPEC.md (schemas, domain rules, states) | **met (draft)** — [SPEC.md](SPEC.md): pins, domain, both typed-data schemas, digest, varsig header, WebAuthn challenge rule, status orders, gaps |
 | ≥ 5 upstream issue/PR links | **met (filed, open)** — [varsig#25](https://github.com/ChainAgnostic/varsig/issues/25), [#26](https://github.com/ChainAgnostic/varsig/issues/26), [#27](https://github.com/ChainAgnostic/varsig/issues/27), [#28](https://github.com/ChainAgnostic/varsig/issues/28), [delegation#29](https://github.com/ucan-wg/delegation/issues/29); no reviewer comments yet as of 2026-12-27 21:10 KST |
 | Pinned spec revisions | **met** — delegation `1cb32dbc9d4d15a23bf9844a02515d760b81e816`, invocation `0f4c11325af6aca298b565cc19e90009d10e0197`, varsig `bd561db70df2d24b38ba54c87c69b57f1788620f` (see below) |
-| v0.1.0 tag, publishable build (`dist/`) | **build met** — `dist/` ESM + `.d.ts`, `npm pack` tarball installs and the installed CLI verifies (`npm run smoke:pack`); **v0.1.0 tag / npm publish not done** (on purpose, pending owner approval) |
+| v0.1.0 tag, publishable build (`dist/`) | **met** — `dist/` ESM + `.d.ts`, `npm pack` tarball installs and the installed CLI verifies (`npm run smoke:pack`); **v0.1.0 annotated tag cut on `main` 2026-12-29**; npm publish not done |
 
 ### Dependencies (pinned exactly) and why
 
