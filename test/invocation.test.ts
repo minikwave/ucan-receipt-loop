@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CID } from 'multiformats/cid';
-import { utf8ToBytes } from '../src/bytes.ts';
+import * as dagCbor from '@ipld/dag-cbor';
+import { utf8ToBytes, toHex0x, keccak } from '../src/bytes.ts';
 import { digest, encodeType } from '../src/eip712.ts';
 import { envelopeCid, MalformedError } from '../src/delegation.ts';
 import { signDigest } from '../src/verify.ts';
@@ -55,14 +56,15 @@ for (const [i, v] of vectors.entries()) {
   });
 }
 
-test('UcanInvocation EIP-712 type string is stable', () => {
+test('UcanInvocation EIP-712 type string is stable (v0.2.0 schema: varsig#27 / bridge §3.2, ten fields)', () => {
   assert.equal(encodeType('UcanInvocation', INVOCATION_TYPES),
-    'UcanInvocation(bytes32 payloadHash,string iss,string sub,string aud,string cmd,bytes32 argsHash,string[] prf,string nonce,uint64 exp,uint64 iat,string cause)');
+    'UcanInvocation(bytes32 sigPayloadHash,string iss,string sub,string aud,string cmd,bytes nonce,uint64 exp,uint64 iat,bytes32 argsHash,bytes32 prfHash)');
   assert.equal(INVOCATION_TAG, 'ucan/inv@1.0.0');
 });
 
 const SK = syntheticKey('agent');
-const prfCid = CID.parse((vectors[0]!.input.typedData!.message.prf as string[])[0]!);
+// VN-001's proof map key is the delegation CID its prf points at.
+const prfCid = CID.parse(Object.keys(vectors[0]!.input.proofs)[0]!);
 function base(): InvocationPayload {
   return { iss: 'did:pkh:eip155:314159:0x0000000000000000000000000000000000000001', sub: 'did:example:owner', cmd: '/a/b',
     args: { n: 1, s: 'x', nested: { l: [1, 2] } }, prf: [prfCid], nonce: utf8ToBytes('n'), exp: 1799150700,
@@ -73,9 +75,11 @@ test('DAG-CBOR -> EIP-712 -> DAG-CBOR: same payload bytes and same envelope CID 
   const p = base();
   const td = invocationTypedData(p, DOMAIN);
   const env = encodeInvocationEnvelope(signDigest(digest(td), SK), p);
-  const back = messageToInvocation(td.message, { args: p.args, meta: p.meta! });
+  // prf, meta and cause are not typed-data fields: they travel in the sidecar, pinned by prfHash / sigPayloadHash
+  const back = messageToInvocation(td.message, { args: p.args, prf: p.prf, meta: p.meta!, cause: p.cause });
   assert.deepEqual(encodeInvocationPayload(back), encodeInvocationPayload(p));
   assert.equal(invocationRoundTrip(env, DOMAIN, envelopeCid).sameCid, true);
+  assert.equal(td.message.prfHash, toHex0x(keccak(dagCbor.encode(p.prf))));
 });
 
 test('KNOWN LIMIT: explicit iat: 0 cannot round-trip (typed data 0 means absent)', () => {
@@ -93,7 +97,16 @@ test('spec shape rules: aud == sub and empty meta are malformed', () => {
 
 test('sidecar args that do not match argsHash are refused', () => {
   const td = invocationTypedData(base(), DOMAIN);
-  assert.throws(() => messageToInvocation(td.message, { args: { n: 2 } }), /argsHash/);
+  const p = base();
+  assert.throws(() => messageToInvocation(td.message, { args: { n: 2 }, prf: p.prf }), /argsHash/);
+});
+
+test('sidecar prf / cause that do not match prfHash / sigPayloadHash are refused', () => {
+  const p = base();
+  const td = invocationTypedData(p, DOMAIN);
+  assert.throws(() => messageToInvocation(td.message, { args: p.args, prf: [], meta: p.meta, cause: p.cause }), /prfHash/);
+  assert.throws(() => messageToInvocation(td.message, { args: p.args, prf: p.prf, meta: p.meta }), /sigPayloadHash/);
+  assert.throws(() => messageToInvocation(td.message, { args: p.args, prf: p.prf, meta: { k: 'other' }, cause: p.cause }), /sigPayloadHash/);
 });
 
 test('commandCovers: "/" covers all; segment-wise prefix only', () => {

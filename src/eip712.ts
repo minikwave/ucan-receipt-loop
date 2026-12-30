@@ -1,6 +1,6 @@
 // Minimal, self-contained EIP-712 (https://eips.ethereum.org/EIPS/eip-712) encoder
 // covering exactly the types the UCAN typed-data schemas use:
-// string, bytes32, address, uint64, uint256 and string[].
+// string, bytes, bytes32, address, uint64, uint256 and string[].
 // Nested structs are not needed by the M1 schemas and are rejected.
 import { keccak, utf8ToBytes, concatBytes, fromHex, uint256, toHex0x } from './bytes.ts';
 
@@ -15,7 +15,7 @@ export interface TypedData {
   message: Record<string, TypedValue>;
 }
 
-const SUPPORTED = new Set(['string', 'bytes32', 'address', 'uint64', 'uint256', 'string[]']);
+const SUPPORTED = new Set(['string', 'bytes', 'bytes32', 'address', 'uint64', 'uint256', 'string[]']);
 
 export function encodeType(primary: string, types: TypedTypes): string {
   const fields = types[primary];
@@ -45,6 +45,11 @@ function encodeValue(type: string, v: TypedValue, where: string): Uint8Array {
     case 'string':
       if (typeof v !== 'string') throw new TypeError(`${where}: expected string`);
       return keccak(utf8ToBytes(v));
+    case 'bytes': {
+      // EIP-712 dynamic `bytes` = keccak256(contents); the value is a 0x-hex string.
+      if (typeof v !== 'string') throw new TypeError(`${where}: expected 0x bytes`);
+      return keccak(fromHex(v));
+    }
     case 'bytes32': {
       if (typeof v !== 'string') throw new TypeError(`${where}: expected 0x bytes32`);
       const b = fromHex(v);

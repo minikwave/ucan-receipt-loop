@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Status: draft v0](https://img.shields.io/badge/status-draft%20v0-lightgrey.svg)
 
 > **Status: spec-first scaffold (draft v0) + M1 work in progress.**
-> This repository holds a README, a specification outline, a JSON Schema, three hand-authored synthetic example vectors and a small validator, and — merged to `main` on 2026-12-29, tagged `v0.1.0` — a first, partial `ucan-varsig-eip712` codec (EIP-712 secp256k1 delegations **and invocations** with a proof-chain verifier and UCAN policy (`pol`) evaluation, WebAuthn P-256 signers in the UCAN envelope via a P-256 varsig header and `did:key` issuers, mixed secp256k1/P-256 chains, a revocation + nonce-replay store (in-memory and SQLite)) with 15 secp256k1 delegation vectors, 32 invocation vectors (16 of them policy vectors), 16 WebAuthn vectors and 3 real-signer (ethers v6 `signTypedData`) interop vectors, plus a consolidated [SPEC.md](SPEC.md). There is no receipt verifier, no interop runner and no Filecoin Pay reference flow yet. See [M1 status](#m1-status-ucan-varsig-eip712-work-in-progress) for exactly what is and is not done.
+> This repository holds a README, a specification outline, a JSON Schema, three hand-authored synthetic example vectors and a small validator, and — merged to `main` on 2026-12-29, tagged `v0.1.0` — a first, partial `ucan-varsig-eip712` codec (EIP-712 secp256k1 delegations **and invocations** with a proof-chain verifier and UCAN policy (`pol`) evaluation, WebAuthn P-256 signers in the UCAN envelope via a P-256 varsig header and `did:key` issuers, mixed secp256k1/P-256 chains, a revocation + nonce-replay store (in-memory and SQLite)) with 16 secp256k1 delegation vectors, 32 invocation vectors (16 of them policy vectors), 16 WebAuthn vectors, 3 real-signer (ethers v6 `signTypedData`) interop vectors and the 8 vendored vectors of `brodewa369/ucan-varsig-bridge@586bf8b` verified against this library, plus a consolidated [SPEC.md](SPEC.md). Since `v0.2.0` ([varsig#27](https://github.com/ChainAgnostic/varsig/issues/27)) both typed-data schemas are the ten-field `UcanDelegation`/`UcanInvocation` of bridge §3.1/§3.2 (`sigPayloadHash`, `metaHash`, `prfHash`, `nonce` as `bytes`). There is no receipt verifier, no interop runner and no Filecoin Pay reference flow yet. See [M1 status](#m1-status-ucan-varsig-eip712-work-in-progress) for exactly what is and is not done.
 
 **UCAN Receipt Loop** is an open-source specification and test-vector project that closes the execution loop between what a wallet owner delegates and what an AI agent actually does on Filecoin Pay: an EIP-712 varsig codec with wallet-readable typed data and WebAuthn (P-256) support, a finalised UCAN Receipt specification with an evidence-binding profile, an adversarial interop test-vector suite for the JS, Rust and Go UCAN libraries, and an AI-agent reference flow on Filecoin Pay in which a capped USDFC delegation is granted, invoked, validated off-chain, receipted — and refused when the agent tries to exceed it.
 
@@ -102,6 +102,8 @@ The draft of every box is in [`docs/SPEC-OUTLINE.md`](docs/SPEC-OUTLINE.md).
 ## M1 status: `ucan-varsig-eip712` (work in progress)
 
 > Started 2026-12-27 on branch `m1/varsig-eip712`; merged to `main` on 2026-12-29 (PR #1, including PR #2) and tagged `v0.1.0`. All keys, DIDs and signatures are synthetic; nothing makes a network call.
+>
+> **v0.2.0 (prepared, local commit on `main` — not pushed, not tagged yet).** Adopts the canonical ten-field `UcanDelegation` / `UcanInvocation` typed data agreed in [ChainAgnostic/varsig#27](https://github.com/ChainAgnostic/varsig/issues/27) (`brodewa369/ucan-varsig-bridge@586bf8b` `specs/eip712-varsig.md` §3.1/§3.2): `sigPayloadHash = keccak256(DAG-CBOR(SigPayload))` over the whole `{ h, "<tag>": payload }` (so the varsig header `h` is signed, G-16 resolved), `nonce` as EIP-712 `bytes`, delegation `metaHash` (bytes32(0) when absent) with the readable limit projection dropped, invocation `prfHash = keccak256(DAG-CBOR(prf))` over the CID-link array with `prf` and `cause` dropped from the struct, and domain `chainId` must equal the issuer DID chain. All four vector sets are regenerated (schema versions `m1-eip712-0.2.0`, `m1-invocation-0.2.0`, `m1-webauthn-0.2.0`); the bridge's eight vectors are vendored in `vectors/interop-bridge/` and verified here, and this repo's 14 valid EIP-712 vectors verify under the bridge verifier at `586bf8b`.
 
 ### Run it
 
@@ -109,7 +111,7 @@ Requires Node **≥ 22.18**. Tests and scripts run the TypeScript sources direct
 
 ```bash
 npm ci
-npm test                 # builds dist/, then node:test — 138 tests: 15 dlg + 32 inv (16 policy) + 16 WebAuthn + 3 interop vectors, mixed-chain + store + header tests, unit tests
+npm test                 # builds dist/, then node:test — 152 tests: 16 dlg + 32 inv (16 policy) + 16 WebAuthn + 3 ethers-interop vectors + 8 vendored bridge vectors, mixed-chain + store + header tests, unit tests
 npm run typecheck        # tsc --noEmit (strict, erasable syntax only)
 npx ucan-varsig verify vectors/eip712/VE-001.json          # exit 0 = valid, 2 = not valid, 1 = usage error
 npx ucan-varsig verify vectors/invocation/VN-002.json      # invocation + proof chain (auto-detected by input.proofs)
@@ -120,7 +122,7 @@ npm run gen:vectors      # regenerate all four vector sets (deterministic; tests
 npm run smoke:pack       # npm pack -> install tarball in a temp dir -> run installed `ucan-varsig verify` + TS consumer check
 ```
 
-No hosted CI is configured on purpose (no `.github` workflows); checks run locally (`npm ci && npm test && npm run typecheck && npm run smoke:pack`). Nothing is published to npm; the code is frozen at the annotated tag `v0.1.0`.
+No hosted CI is configured on purpose (no `.github` workflows); checks run locally (`npm ci && npm test && npm run typecheck && npm run smoke:pack`). Nothing is published to npm; `v0.1.0` is the last annotated tag, and the v0.2.0 schema change is a local commit on `main` (tag to be cut after review).
 
 ### Pinned spec revisions (read via the public GitHub API, 2026-12-27)
 
@@ -129,19 +131,20 @@ No hosted CI is configured on purpose (no `.github` workflows); checks run local
 | `ucan-wg/delegation` | [`1cb32dbc9d4d15a23bf9844a02515d760b81e816`](https://github.com/ucan-wg/delegation/tree/1cb32dbc9d4d15a23bf9844a02515d760b81e816) | v1.0.0, tag `ucan/dlg@1.0.0` |
 | `ucan-wg/invocation` | [`0f4c11325af6aca298b565cc19e90009d10e0197`](https://github.com/ucan-wg/invocation/tree/0f4c11325af6aca298b565cc19e90009d10e0197) | v1.0.0, tag `ucan/inv@1.0.0` (was `ucan/inv@1.0.0-rc.1` up to `f6e285d`; bumped by this commit) |
 | `ChainAgnostic/varsig` | [`bd561db70df2d24b38ba54c87c69b57f1788620f`](https://github.com/ChainAgnostic/varsig/tree/bd561db70df2d24b38ba54c87c69b57f1788620f) | v1.0.1 (prefix `0x34`, v1 `0x01`, canonical low-S ECDSA) |
+| `brodewa369/ucan-varsig-bridge` (EIP-712 profile, interop) | [`586bf8b`](https://github.com/brodewa369/ucan-varsig-bridge/tree/586bf8b) | `specs/eip712-varsig.md` §2–§5: the §3.1/§3.2 ten-field types taken as canonical for v0.2.0 in varsig#27; its `vectors/eip712-vectors.json` is vendored in `vectors/interop-bridge/` |
 
 ### What is implemented
 
 | Piece | File | Notes |
 |---|---|---|
-| EIP-712 encoder (`encodeType`, `hashStruct`, digest) | `src/eip712.ts` | Flat types only: `string`, `bytes32`, `address`, `uint64`, `uint256`, `string[]`. Checked against the EIP-712 spec's "Ether Mail" reference values (domain separator, signer address, r/s/v) in `test/eip712.test.ts`. |
-| Delegation ↔ typed data mapping | `src/delegation.ts` | `UcanDelegation` exactly as SPEC-OUTLINE §2.2. `payloadHash = keccak256(DAG-CBOR(payload))`, `policyHash = keccak256(DAG-CBOR(pol))`, `sub: null → ""`, `nbf` absent `→ 0`, `exp: null → 0` (G-06), `nonce` bytes → `0x` hex (G-05). |
-| Spend-cap projection | `src/delegation.ts` | `asset / network / maxAmountMinor / windowSeconds` are read from **`meta.limits`** in the payload (provisional; delegation v1.0.0 has no field for it — G-03). `maxAmountMinor` is a decimal string, encoded exactly as `uint256`. |
-| Envelope + CID | `src/delegation.ts` | UCAN v1 envelope `[sig, {"h": varsig, "ucan/dlg@1.0.0": payload}]`, canonical DAG-CBOR (non-canonical input is rejected), CIDv1 dag-cbor/sha2-256. |
-| Verifier, one deterministic state | `src/verify.ts` | Order: `malformed → domain_mismatch → payload_mismatch → signature_mismatch → expired / not_yet_valid → audience_mismatch → valid`. Issuer is `did:pkh:eip155:<chainId>:<address>`; the signature (65-byte `r‖s‖v`, low-S enforced) must recover that address. Every displayed typed-data scalar is recomputed from the decoded payload (what-you-see-is-what-you-sign). |
-| Round trip | `roundTrip()` / `messageToPayload()` | Envelope → typed data → payload → envelope gives the **same CID** for both valid vectors. Typed data alone is lossy for `pol` (hash only) and `meta`, so the rebuild takes them from a sidecar and checks them against `policyHash` / the cap projection / `payloadHash`. |
+| EIP-712 encoder (`encodeType`, `hashStruct`, digest) | `src/eip712.ts` | Flat types only: `string`, `bytes`, `bytes32`, `address`, `uint64`, `uint256`, `string[]`. Checked against the EIP-712 spec's "Ether Mail" reference values (domain separator, signer address, r/s/v) in `test/eip712.test.ts`. |
+| Delegation ↔ typed data mapping | `src/delegation.ts` | `UcanDelegation` ten-field schema of varsig#27 / bridge §3.1 (v0.2.0): `sigPayloadHash = keccak256(DAG-CBOR({h, "ucan/dlg@1.0.0": payload}))` (commits the varsig header and the whole payload), `iss aud sub cmd`, `nonce` as EIP-712 `bytes` (`0x` hex), `nbf` absent `→ 0`, `exp: null → 0` (G-06), `policyHash = keccak256(DAG-CBOR(pol))`, `metaHash = keccak256(DAG-CBOR(meta))` (`bytes32(0)` when absent), `sub: null → ""`. |
+| Spend-cap projection | `src/delegation.ts` | `asset / network / maxAmountMinor / windowSeconds` under **`meta.limits`** (provisional; delegation v1.0.0 has no field for it — G-03). Since v0.2.0 NOT a typed-data field: committed through `metaHash`/`sigPayloadHash` and only used for `verify()`'s `display.limit`. |
+| Envelope + CID | `src/delegation.ts` | UCAN v1 envelope `[sig, {"h": varsig, "ucan/dlg@1.0.0": payload}]`, canonical DAG-CBOR (non-canonical input is rejected), CIDv1 dag-cbor/sha2-256. `sigPayloadOf(header, tag, payload)` returns the exact signed bytes. |
+| Verifier, one deterministic state | `src/verify.ts` | Order: `malformed → domain_mismatch → payload_mismatch → signature_mismatch → expired / not_yet_valid → audience_mismatch → valid`. Domain: four fields, and for the EIP-712 profile the expected `chainId` must equal the chain of the issuer `did:pkh:eip155:<chainId>` DID (varsig#27; VE-016). Issuer is `did:pkh:eip155:<chainId>:<address>`; the signature (65-byte `r‖s‖v`, low-S enforced) must recover that address. Every displayed typed-data scalar is recomputed from the decoded payload with the envelope's header (what-you-see-is-what-you-sign). |
+| Round trip | `roundTrip()` / `messageToPayload()` | Envelope → typed data → payload → envelope gives the **same CID** for both valid vectors. Typed data is lossy for `pol`, `meta`, `args`, `prf`, `cause` (hash only), so the rebuild takes them from a sidecar (`pol`+`meta` / `args`+`prf`+`meta`+`cause`) and checks `policyHash` / `metaHash` / `argsHash` / `prfHash` and finally `sigPayloadHash` (with the envelope's header). |
 | CLI | `bin/ucan-varsig.js`, `src/cli.ts` | `verify`, `show-typed-data`, `round-trip`, for delegation and invocation files (invocation detected by `input.proofs`). |
-| Invocation ↔ typed data | `src/invocation.ts` | `UcanInvocation` for ucan-wg/invocation **1.0.0** (pinned `0f4c113`), tag `ucan/inv@1.0.0`. `payloadHash`, `argsHash = keccak256(DAG-CBOR(args))`, `prf` as CID strings, `aud`/`iat`/`cause` absent → `""`/`0`/`""`, `exp: null → 0`. Rejects `aud == sub`, empty `meta`. Round trip to the same CID with an `{args, meta}` sidecar. |
+| Invocation ↔ typed data | `src/invocation.ts` | `UcanInvocation` ten-field schema of varsig#27 / bridge §3.2 (v0.2.0) for ucan-wg/invocation **1.0.0** (pinned `0f4c113`), tag `ucan/inv@1.0.0`: `sigPayloadHash`, `iss sub aud cmd`, `nonce` as `bytes`, `exp` (`null → 0`), `iat` (absent `→ 0`), `argsHash = keccak256(DAG-CBOR(args))`, `prfHash = keccak256(DAG-CBOR(prf))` over the CID **link** array in payload order (`prf` strings / `cause` are no longer fields: `prf` is pinned by `prfHash`, `meta` and `cause` by `sigPayloadHash`). Rejects `aud == sub`, empty `meta`. Round trip to the same CID with an `{args, prf, meta?, cause?}` sidecar. |
 | Invocation verifier | `src/verify-invocation.ts` | Signature, then proofs from a supplied local `CID → bytes` map: CID integrity, each delegation verifies at `now`, `sub` / `prf[0].iss == sub` / `aud→iss` / last `aud == invoker` chain, segment-wise `cmd` attenuation. States add `proof_missing, proof_invalid, proof_expired, chain_broken, command_not_covered, policy_invalid, policy_violation`. After the chain checks, every delegation's `pol` is validated (malformed → `policy_invalid`), then evaluated against the invocation `args`, root first (first false top-level statement → `policy_violation` with `proofIndex` and `policyStatement`). `policyEvaluated: true` on `valid` and `policy_violation`, `false` on every earlier failure. Full order in [SPEC.md §6](SPEC.md#6-verifier-status-order-first-failure-wins). |
 | Policy evaluator | `src/policy.ts` | ucan-wg/delegation 1.0.0 §Policy (pinned `1cb32dbc`): `==` / `!=` (deep IPLD equality incl. bytes and CIDs), `<` `<=` `>` `>=` (numeric-type agnostic, exact for DAG-CBOR bigints above 2^53; non-numbers → false), `like` (`*` wildcard, `\*` literal), `not` / `and` / `or` (empty `and`/`or` → true), `all` / `any` (lists and map values; non-collection → false). Selectors: `.`, `.field`, `["key"]`, `[i]`, `[-i]`, `[a:b]`, `[]`, optional `?` (repeated = one); `..` rejected; early return on failure; missing map key → `null`; unresolvable selector → statement false. Every example in the spec text (glob lists, selector table, bytes `.[3]`, and/or/not, quantifiers, nested quantification, validation walk-through) is a unit test in `test/policy.test.ts`. Readings of open points: G-18 … G-21. |
 | Distributable build | `tsconfig.build.json`, `scripts/postbuild.mjs`, `scripts/smoke-pack.ts` | `tsc` emits ESM + `.d.ts` to `dist/` (`rewriteRelativeImportExtensions`); `exports`/`main`/`types`/`bin` point at `dist`; `npm pack` → install tarball into a temp project → installed `ucan-varsig verify` returns `valid` for VE-001 and VN-001, `import` works, a strict TS consumer type-checks. `private: true` stays on, so it cannot be published by accident. |
@@ -151,13 +154,14 @@ No hosted CI is configured on purpose (no `.github` workflows); checks run local
 | Passkey demo | `examples/passkey/` | Static page: `navigator.credentials.create` (ES256) + `get` with challenge = EIP-712 digest → JSON in the `vectors/webauthn` format + `did:key`; `verify-capture.ts` checks a capture. **Real-browser capture is a manual step** — tests use a software P-256 authenticator. |
 | Wallet rendering of `pol` | `docs/WALLET-POL-UX.md` | Draft: one line per operator, spend limits highlighted first, unknown / malformed → warn and not signable. |
 | Wallet interop | `scripts/gen-interop-vectors.ts`, `test/interop-ethers.test.ts` | Signatures come from **ethers v6 `Wallet.signTypedData`** (the `eth_signTypedData_v4` path) using the public Hardhat/Foundry mnemonic; the library verifies all three `valid` and recovers the expected addresses (`0xf39F…2266`, `0x7099…79C8`, `0x3C44…93BC`); ethers' `verifyTypedData` agrees, and ethers' `TypedDataEncoder.hash` equals our digest for every typed data in all three vector sets. |
+| Bridge interop (two-way) | `vectors/interop-bridge/`, `test/bridge-interop.test.ts` | `brodewa369/ucan-varsig-bridge@586bf8b` `vectors/eip712-vectors.json` (8 vectors: 7 delegation + 1 invocation, MIT) is vendored verbatim. All 8 verify here with the bridge's expected outcomes (`valid`, `signature_mismatch`, `malformed` for `unsupported_varsig`, `expired`), and our derived typed data equals the bridge's `typedData` on VD-001, VD-006 and VI-001. Reverse direction (run 2026-12-31 against the bridge clone at `586bf8b`): this repo's 14 valid EIP-712 vectors (2 delegation + 9 invocation + 3 ethers interop) verify under the bridge's `verifyDelegationEnvelope` / `verifyInvocationEnvelope` and recover the same signer. |
 
-### Vectors (`vectors/eip712/`, 15, all `synthetic: true`)
+### Vectors (`vectors/eip712/`, 16, all `synthetic: true`)
 
 | Id | Case | Expected |
 |---|---|---|
 | VE-001 | valid 7-day capped USDFC delegation | `valid` (round-trips to same CID) |
-| VE-002 | valid Powerline (`sub: null`, no `nbf`, no limits) | `valid` (round-trips to same CID) |
+| VE-002 | valid Powerline (`sub: null`, no `nbf`, no meta) | `valid` (round-trips to same CID) |
 | VE-003 | signed by a key that is not the issuer | `signature_mismatch` |
 | VE-004 | payload `cmd` changed after signing | `payload_mismatch` |
 | VE-005 | wallet shown a different `aud` than the payload | `payload_mismatch` |
@@ -171,8 +175,9 @@ No hosted CI is configured on purpose (no `.github` workflows); checks run local
 | VE-013 | truncated envelope | `malformed` |
 | VE-014 | policy predicate removed after signing | `payload_mismatch` |
 | VE-015 | envelope declares an EIP-191 varsig header | `malformed` |
+| VE-016 | expected domain `chainId` 314 ≠ issuer DID chain `eip155:314159` (varsig#27 rule) | `domain_mismatch` |
 
-Synthetic keys are `sha256("ucan-receipt-loop/m1/synthetic-key/<label>")` — public by construction, never use them for anything. ECDSA is RFC 6979 deterministic, so `scripts/gen-vectors.ts` reproduces every file byte for byte. These vectors are generated by our own code; they are not yet cross-checked against another implementation (that is M3).
+Synthetic keys are `sha256("ucan-receipt-loop/m1/synthetic-key/<label>")` — public by construction, never use them for anything. ECDSA is RFC 6979 deterministic, so `scripts/gen-vectors.ts` reproduces every file byte for byte. These vectors are generated by our own code; the EIP-712 schema is now cross-checked against another implementation in both directions — `brodewa369/ucan-varsig-bridge@586bf8b` (`test/bridge-interop.test.ts`, `vectors/interop-bridge/`). The WebAuthn vectors are not cross-checked yet (that is M3).
 
 ### Invocation vectors (`vectors/invocation/`, 32, all `synthetic: true`, `scripts/gen-invocation-vectors.ts`)
 
@@ -235,7 +240,7 @@ Passkey keys are `sha256("ucan-receipt-loop/m1/synthetic-p256/<label>")`; issuer
 | VW-012 | clientDataJSON not JSON | `malformed` |
 | VW-013 | authenticatorData < 37 bytes | `malformed` |
 | VW-014 | raw r‖s instead of DER | `malformed` |
-| VW-015 | typed-data cap changed after signing | `payload_mismatch` |
+| VW-015 | typed-data expiry changed after signing | `payload_mismatch` |
 | VW-016 | typed data for chainId 314, expected 314159 | `domain_mismatch` |
 
 Profile choices to confirm with the WG (G-07): challenge is the raw EIP-712 digest (already domain-separated by `\x19\x01 ‖ domainSeparator`), replacing the earlier `SHA-256("ucan-receipt-loop:webauthn:v1" ‖ payloadHash)` draft; low-S is required although some authenticators emit high-S; `crossOrigin: true` is refused; UV is optional.
@@ -244,25 +249,25 @@ Profile choices to confirm with the WG (G-07): challenge is the raw EIP-712 dige
 
 | Node | Build | `npm ci && npm test` | `tsc` |
 |---|---|---|---|
-| 22.24.0 | official `node-v22.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **138 / 138** pass (re-run 2026-12-29 on `04c7ec2`, the merged tree; `npm ci && npm test` builds `dist/`); `smoke:pack` PASS (incl. `/sqlite` subpath); `validate-vectors.py` PASS 3/3, 42/42 | clean |
-| 24.24.0 | official `node-v24.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **138 / 138** pass (re-run 2026-12-29 on `04c7ec2`, the merged tree); `smoke:pack` PASS (incl. `/sqlite` subpath) | clean |
+| 22.24.0 | official `node-v22.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **152 / 152** pass (re-run 2026-12-31 on the v0.2.0 tree, `npm ci && npm test` builds `dist/`); `smoke:pack` PASS (incl. `/sqlite` subpath); `validate-vectors.py` PASS 3/3, 42/42 | clean |
+| 24.24.0 | official `node-v24.24.0-linux-x64.tar.xz` from nodejs.org (SHA-256 checked against `SHASUMS256.txt`) | **152 / 152** pass (re-run 2026-12-31 on the v0.2.0 tree) | clean |
 | 20.x | not run — below `engines` (needs ≥ 22.18 for built-in type stripping) | — | — |
 
 ### M1 acceptance criteria — met vs TODO
 
 | Criterion (SPEC-OUTLINE §2.6) | Status |
 |---|---|
-| `npm ci && npm test` passes on Node 22 and 24 | **met locally** on Node 22.24.0 (138/138) and Node 24.24.0 (138/138), re-run 2026-12-29 on the merged tree (`04c7ec2`, linux x64, official nodejs.org builds, SHA-256 checked); no hosted CI by design |
-| ≥ 10 secp256k1 EIP-712 vectors | **met** (15) |
+| `npm ci && npm test` passes on Node 22 and 24 | **met locally** on Node 22.24.0 (152/152) and Node 24.24.0 (152/152), re-run 2026-12-31 on the v0.2.0 tree (linux x64, official nodejs.org builds, SHA-256 checked); no hosted CI by design |
+| ≥ 10 secp256k1 EIP-712 vectors | **met** (16) |
 | ≥ 10 P-256 WebAuthn vectors | **met** (16) |
-| DAG-CBOR → EIP-712 → DAG-CBOR round-trips to the same CID | **met for the vectors here**, with a sidecar for `pol`/`meta`; known lossy cases (explicit `nbf: 0`, explicit `exp: 0`) are documented and tested as failing |
+| DAG-CBOR → EIP-712 → DAG-CBOR round-trips to the same CID | **met for the vectors here**, with a sidecar for `pol`/`meta` (delegation) and `args`/`prf`/`meta`/`cause` (invocation); known lossy cases (explicit `nbf: 0`, explicit `exp: 0`, `iat: 0`) are documented and tested as failing |
 | Delegation signed in a **real EVM wallet** verifies `valid` and shows issuer, audience, capability, expiry, limit | **partly met** — 3 signatures from ethers v6 `signTypedData` (the `eth_signTypedData_v4` code path) verify `valid` and expose `display`; a capture from an actual wallet UI (e.g. MetaMask) is still TODO |
 | Passkey verifies; wrong challenge / origin / tampered payload return their specific state | **met with synthetic authenticators** (`payload_mismatch` / `domain_mismatch` / `payload_mismatch`), now also through the UCAN envelope (P-256 varsig header, `did:key` binding, mixed chains); a capture from a real browser passkey is TODO — manual step with `examples/passkey/` |
 | `UcanInvocation` typed-data schema | **met** — invocation 1.0.0 mapping, round trip to same CID, signature + proof-chain verifier, 32 vectors (9 valid, 23 negative), incl. 16 `pol` vectors; policy evaluation per delegation 1.0.0 §Policy |
 | SPEC.md (schemas, domain rules, states) | **met (draft)** — [SPEC.md](SPEC.md): pins, domain, both typed-data schemas, digest, varsig header, WebAuthn challenge rule, status orders, gaps |
-| ≥ 5 upstream issue/PR links | **met (filed, open)** — [varsig#25](https://github.com/ChainAgnostic/varsig/issues/25), [#26](https://github.com/ChainAgnostic/varsig/issues/26), [#27](https://github.com/ChainAgnostic/varsig/issues/27), [#28](https://github.com/ChainAgnostic/varsig/issues/28), [delegation#29](https://github.com/ucan-wg/delegation/issues/29); no reviewer comments yet as of 2026-12-27 21:10 KST |
+| ≥ 5 upstream issue/PR links | **met (filed, open + reviewed)** — [varsig#25](https://github.com/ChainAgnostic/varsig/issues/25), [#26](https://github.com/ChainAgnostic/varsig/issues/26), [#27](https://github.com/ChainAgnostic/varsig/issues/27), [#28](https://github.com/ChainAgnostic/varsig/issues/28), [delegation#29](https://github.com/ucan-wg/delegation/issues/29); varsig#27 received the bridge's §3.1/§3.2 proposal (2026-12-29) which v0.2.0 adopts as canonical |
 | Pinned spec revisions | **met** — delegation `1cb32dbc9d4d15a23bf9844a02515d760b81e816`, invocation `0f4c11325af6aca298b565cc19e90009d10e0197`, varsig `bd561db70df2d24b38ba54c87c69b57f1788620f` (see below) |
-| v0.1.0 tag, publishable build (`dist/`) | **met** — `dist/` ESM + `.d.ts`, `npm pack` tarball installs and the installed CLI verifies (`npm run smoke:pack`); **v0.1.0 annotated tag cut on `main` 2026-12-29**; npm publish not done |
+| v0.1.0 tag, publishable build (`dist/`) | **met** — `dist/` ESM + `.d.ts`, `npm pack` tarball installs and the installed CLI verifies (`npm run smoke:pack`); **v0.1.0 annotated tag cut on `main` 2026-12-29**; v0.2.0 schema change is a local commit on `main` (tag pending review); npm publish not done |
 
 ### Dependencies (pinned exactly) and why
 
@@ -282,7 +287,7 @@ No ethers/viem at runtime: the EIP-712 subset we need is ~100 lines and is teste
 
 - **G-14** — `UcanDelegation.prf` in SPEC-OUTLINE §2.2 has no source field: delegation v1.0.0 payloads carry no `prf` (proofs travel with the invocation). **Resolved in this profile:** removed from `UcanDelegation` (type string now ends `…,string nonce)`), all delegation/WebAuthn/interop vectors regenerated deterministically; `prf` lives on `UcanInvocation`.
 - **G-15** — no registered varsig/multicodec code for "EIP-712 payload encoding". We use `0xe712` provisionally (mirroring `0xe191` for EIP-191); must be agreed with `ChainAgnostic/varsig` before any vector is called spec-derived.
-- **G-16** — `payloadHash` commits to the payload but not to the varsig header `h`; algorithm-confusion protection currently relies on the verifier pinning the header. Proposal: commit to the whole SigPayload `{h, ucan/dlg@1.0.0}`.
+- **G-16** — `payloadHash` committed to the payload but not to the varsig header `h`. **Resolved in v0.2.0:** the first field is `sigPayloadHash = keccak256(DAG-CBOR({h, "<tag>": payload}))` (varsig#28; bridge §3.1/§3.2), so the header, algorithm and encoding are inside the signed digest and the verifier no longer relies on header pinning alone.
 Issue bodies for the EIP-712 domain question, G-01, G-14, G-15 and G-16 are in [`docs/upstream-issues/`](docs/upstream-issues/); filed 2026-12-27 as [varsig#25](https://github.com/ChainAgnostic/varsig/issues/25)–[#28](https://github.com/ChainAgnostic/varsig/issues/28) and [delegation#29](https://github.com/ucan-wg/delegation/issues/29) (no comments yet as of 2026-12-27 21:10 KST).
 
 - **G-17** — the zero-means-absent mapping for `nbf`/`exp` makes explicit `0` unrepresentable in a lossless round trip (tested). Either forbid explicit `0` in the profile or add presence flags.

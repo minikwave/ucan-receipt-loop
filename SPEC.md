@@ -1,9 +1,11 @@
-# `ucan-varsig-eip712` profile — SPEC (M1 draft)
+# `ucan-varsig-eip712` profile — SPEC (M1 draft, v0.2.0 schema)
 
-> Status: **draft, M1 work in progress** (branch `m1/varsig-eip712`). This file consolidates the profile as
-> implemented in `src/`. Normative words (MUST, SHOULD) describe what this implementation does and what we
-> will propose upstream; nothing here has been agreed with the UCAN WG or ChainAgnostic yet. Provisional
-> choices are marked **PROVISIONAL** and tracked as gaps (§7).
+> Status: **draft, M1** (`v0.1.0` tag 2026-12-29; `v0.2.0` adopts the ten-field typed-data schemas of
+> [ChainAgnostic/varsig#27](https://github.com/ChainAgnostic/varsig/issues/27) — brodewa369/ucan-varsig-bridge@586bf8b
+> `specs/eip712-varsig.md` §3.1/§3.2 — as canonical). This file consolidates the profile as implemented in `src/`.
+> Normative words (MUST, SHOULD) describe what this implementation does and what we will propose upstream; nothing
+> here has been agreed with the UCAN WG or ChainAgnostic yet. Provisional choices are marked **PROVISIONAL** and
+> tracked as gaps (§7).
 
 ## 1. Pinned upstream revisions
 
@@ -30,34 +32,45 @@ name = "UCAN", version = "1", chainId = 314159 (Filecoin Calibration), verifying
 
 - The verifier MUST be configured with one expected domain and MUST return `domain_mismatch` when any of the
   four fields differs (case-insensitive hex compare) or the domain has extra/missing fields.
+- The domain `chainId` MUST equal the chain id of the issuer's `did:pkh:eip155:<chainId>:<address>` DID (EIP-712
+  secp256k1 profile; a `did:key` WebAuthn issuer has no chain). A verifier configured (or a profile deriving)
+  a different chainId returns `domain_mismatch` (vector VE-016). The bridge derives the domain from the DID and
+  calls a signature made under another chainId `signer_mismatch` (their VD-002): the same case here recovers a
+  different address under the expected domain, so it is `signature_mismatch` (checked in `test/bridge-interop.test.ts`).
 - **PROVISIONAL (G-01):** no contract verifies UCANs on-chain, so `verifyingContract` is the zero address as an
-  explicit placeholder; `chainId` is the replay boundary (vector VE-011 / VW-016).
+  explicit placeholder; `chainId` is the replay boundary (vector VE-011 / VW-016). No `salt` field.
 
 ## 3. Typed-data schemas
 
-All values are flat EIP-712 types (`string`, `bytes32`, `address`, `uint64`, `uint256`, `string[]`); no nested
-structs. Integers that may exceed 2^53 (amounts) are carried as decimal strings and encoded as `uint256`.
+All values are flat EIP-712 types (`string`, `bytes`, `bytes32`, `address`, `uint64`, `uint256`, `string[]`); no
+nested structs. Since v0.2.0 both structs are the ten-field schemas of brodewa369/ucan-varsig-bridge@586bf8b
+`specs/eip712-varsig.md` §3.1/§3.2, taken as canonical in [ChainAgnostic/varsig#27](https://github.com/ChainAgnostic/varsig/issues/27)
+(comment 2026-12-29): `sigPayloadHash` replaces `payloadHash`, `nonce` is `bytes`, delegation adds `metaHash`
+and drops the readable limit projection, invocation uses `prfHash` and drops `prf` and `cause`.
 
 ### 3.1 `UcanDelegation` (ucan-wg/delegation 1.0.0)
 
 ```
-UcanDelegation(bytes32 payloadHash,string iss,string aud,string sub,string cmd,bytes32 policyHash,
-  string asset,string network,uint256 maxAmountMinor,uint64 windowSeconds,uint64 nbf,uint64 exp,string nonce)
+UcanDelegation(bytes32 sigPayloadHash,string iss,string aud,string sub,string cmd,bytes nonce,
+  uint64 nbf,uint64 exp,bytes32 policyHash,bytes32 metaHash)
 ```
 
 | Field | Source | Mapping |
 |---|---|---|
-| `payloadHash` | whole payload | `keccak256(DAG-CBOR(payload))` |
+| `sigPayloadHash` | whole SigPayload `{ h, "ucan/dlg@1.0.0": payload }` | `keccak256(DAG-CBOR(SigPayload))` — commits to the varsig header `h` and every payload field (G-16 resolved) |
 | `iss`, `aud`, `cmd` | same | as-is |
 | `sub` | `sub` | `null` (Powerline) → `""` |
-| `policyHash` | `pol` | `keccak256(DAG-CBOR(pol))` |
-| `asset, network, maxAmountMinor, windowSeconds` | `meta.limits` | **PROVISIONAL (G-03)** readable spend-cap projection; absent → `"" / "" / 0 / 0` |
+| `nonce` | `nonce` (bytes) | EIP-712 `bytes` = `keccak256(nonce)`; rendered `0x` lowercase hex |
 | `nbf` | `nbf` | absent → `0` |
 | `exp` | `exp` | `null` → `0` (G-06) |
-| `nonce` | `nonce` (bytes) | `0x` lowercase hex (G-05) |
+| `policyHash` | `pol` | `keccak256(DAG-CBOR(pol))` |
+| `metaHash` | `meta` | `keccak256(DAG-CBOR(meta))`; `bytes32(0)` when absent |
 
 There is **no `prf` field** (G-14, resolved in this profile): delegation 1.0.0 payloads carry no proofs;
-proofs travel with the invocation.
+proofs travel with the invocation. The v0.1.0 readable spend-cap projection (`asset / network / maxAmountMinor /
+windowSeconds` from `meta.limits`, G-03) is **not** a struct field any more: it stays committed through
+`sigPayloadHash` / `metaHash` and only shows up in `verify()`'s human-readable `display.limit`. A profile that
+wants limits wallet-visible can define a separate primaryType.
 
 ### 3.2 `UcanInvocation` (ucan-wg/invocation 1.0.0)
 
@@ -66,27 +79,34 @@ omitted ⇒ executor is `sub`), `cmd`, `args {String: Any}`, `prf [&Delegation]`
 `meta?` (non-empty map if present), `nonce` Bytes, `exp` Integer|null, `iat?` Integer, `cause? &Receipt`.
 
 ```
-UcanInvocation(bytes32 payloadHash,string iss,string sub,string aud,string cmd,bytes32 argsHash,
-  string[] prf,string nonce,uint64 exp,uint64 iat,string cause)
+UcanInvocation(bytes32 sigPayloadHash,string iss,string sub,string aud,string cmd,bytes nonce,
+  uint64 exp,uint64 iat,bytes32 argsHash,bytes32 prfHash)
 ```
 
 | Field | Mapping |
 |---|---|
-| `payloadHash` | `keccak256(DAG-CBOR(payload))` — commits to every field including `meta` |
+| `sigPayloadHash` | `keccak256(DAG-CBOR(SigPayload))`, SigPayload = `{ h, "ucan/inv@1.0.0": payload }` |
 | `aud` | absent → `""` |
+| `nonce` | EIP-712 `bytes`; rendered `0x` hex |
+| `exp` | `null` → `0` |
+| `iat` | absent → `0` |
 | `argsHash` | `keccak256(DAG-CBOR(args))`; `args` themselves travel in a sidecar |
-| `prf` | delegation CIDs as base32 CIDv1 strings, in payload order (G-08) |
-| `nonce` | `0x` hex |
-| `exp` | `null` → `0`; `iat` absent → `0`; `cause` absent → `""` |
+| `prfHash` | `keccak256(DAG-CBOR(prf))` over the DAG-CBOR array of CID **links**, in payload order (not base32 strings) |
+
+`cause` (receipt CID) is **not** a field: it is provenance, not authority, and stays committed through
+`sigPayloadHash` (confirmed in varsig#27; bridge §3.2). `meta`, `prf` and `cause` are not in the typed data at
+all — `prf` is pinned by `prfHash`, `meta` and `cause` by `sigPayloadHash` — so rebuilding a payload takes
+`{ args, prf, meta?, cause? }` from the sidecar.
 
 Decoding MUST reject: `aud == sub`, empty `meta`, non-CID `prf` entries / `cause`, unknown fields.
 
 ### 3.3 Round trip
 
-Typed data → payload needs a sidecar (`pol` + `meta` for delegations, `args` + `meta` for invocations); the
-rebuild MUST match `policyHash` / `argsHash` / the cap projection and `payloadHash`. DAG-CBOR → EIP-712 →
-DAG-CBOR then yields the same envelope CID (tested on every `valid` vector). Known lossy inputs (G-17): an
-explicit `nbf: 0`, `exp: 0` or `iat: 0` cannot be restored.
+Typed data → payload needs a sidecar (`pol` + `meta` for delegations; `args` + `prf` + `meta` + `cause` for
+invocations); the rebuild MUST match `policyHash` / `metaHash` / `argsHash` / `prfHash` and `sigPayloadHash`
+(recomputed with the envelope's header). DAG-CBOR → EIP-712 → DAG-CBOR then yields the same envelope CID
+(tested on every `valid` vector). Known lossy inputs (G-17): an explicit `nbf: 0`, `exp: 0` or `iat: 0` cannot be
+restored.
 
 ## 4. Digest, envelope and varsig header
 
@@ -97,10 +117,11 @@ explicit `nbf: 0`, `exp: 0` or `iat: 0` cannot be restored.
   CID = CIDv1, codec dag-cbor `0x71`, multihash sha2-256 over the envelope bytes.
 - secp256k1 signature: 65 bytes `r ‖ s ‖ v` (`v ∈ {27, 28}`), **low-S required** (varsig v1.0.1 canonical
   signatures); the recovered address MUST equal the `did:pkh:eip155:<chainId>:<address>` issuer.
-- varsig header (secp256k1 + keccak-256 over EIP-712): `0x34 0x01 0xe7 0x01 0x1b 0x92 0xce 0x03`
-  = prefix `0x34` · v1 `0x01` · varint(`0xe7` secp256k1-pub) · varint(`0x1b` keccak-256) · varint(`0xe712`).
+- varsig header (secp256k1 + keccak-256 over EIP-712): `0x34 0x01 0xec 0x01 0xe7 0x01 0x1b 0x92 0xce 0x03`
+  = prefix `0x34` · v1 `0x01` · varint(`0xec` ECDSA) · varint(`0xe7` secp256k1-pub) · varint(`0x1b` keccak-256) · varint(`0xe712`).
   **PROVISIONAL (G-15):** `0xe712` is not a registered multicodec. The verifier pins this exact header and
-  returns `malformed` for any other (VE-015).
+  returns `malformed` for any other (VE-015). Since v0.2.0 the header is inside `sigPayloadHash`, so a swapped
+  header also changes the digest (G-16 resolved).
 
 ### 4.1 Signer profiles
 
@@ -140,9 +161,12 @@ Segment layout per [ChainAgnostic/varsig @ `bd561db`](https://github.com/ChainAg
   did:key (`p256FromSpki`, and the dependency-free encoder in `examples/passkey/passkey.js`).
 - Verify context: P-256 signers need `webauthn: { origin, rpId }`; without it the verifier returns
   `domain_mismatch` rather than guessing a relying party.
-- G-24 (noted, not changed): the secp256k1 header above predates bd561db's `0xEC ecdsa-curve multihash`
-  layout (it starts with the bare curve code `0xe7`). Kept for vector stability; to be aligned with the
-  answer on [varsig#27](https://github.com/ChainAgnostic/varsig/issues/27).
+- G-24 (resolved 2026-12-29, v0.1.0): the secp256k1 header now carries bd561db's `0xEC ecdsa-curve multihash`
+  layout (`3401ec01e7011b92ce03`), the same segment layout as the P-256 header and byte-identical to the
+  bridge's `EIP712_VARSIG_HEADER`; envelopes with the old 8-byte header `3401e7011b92ce03` are `malformed`.
+- v0.2.0: the passkey signs the same ten-field `UcanDelegation` typed data as an EVM wallet; `sigPayloadHash`
+  is taken over the SigPayload whose `h` is the P-256 header `3401ec018024129ace03` (so the digest commits to
+  that header too). The WebAuthn header/encoding itself stays outside the EIP-712 interop (varsig#27).
 
 ## 5. WebAuthn (P-256) challenge rule
 
@@ -157,8 +181,8 @@ Segment layout per [ChainAgnostic/varsig @ `bd561db`](https://github.com/ChainAg
 
 ## 6. Verifier status order (first failure wins)
 
-**Delegation** (`verify`): `malformed → domain_mismatch → payload_mismatch → signature_mismatch →
-expired / not_yet_valid → audience_mismatch → revoked (when a store is given) → valid`. Validity window is `[nbf, exp)` — `exp` exclusive (G-11).
+**Delegation** (`verify`): `malformed → domain_mismatch (domain fields; for the EIP-712 profile also the expected
+chainId vs the issuer DID chain) → payload_mismatch → signature_mismatch → expired / not_yet_valid → audience_mismatch → revoked (when a store is given) → valid`. Validity window is `[nbf, exp)` — `exp` exclusive (G-11).
 
 **WebAuthn** (`verifyWebAuthnTypedData`): `malformed → domain_mismatch (domain, type, origin, crossOrigin,
 rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad signature) → valid`.
@@ -252,7 +276,7 @@ reading this profile implements, and the vector that pins it. Wallet-facing cons
 | G-01 | No agreed `verifyingContract` for an off-chain UCAN domain | zero address placeholder; `chainId` separates networks |
 | G-14 | Outline put `prf` on `UcanDelegation`, but delegation 1.0.0 has no `prf` | **resolved here**: removed from `UcanDelegation`; `prf` lives on `UcanInvocation` only (vectors regenerated) |
 | G-15 | No registered varsig/multicodec code for "EIP-712 payload encoding" | `0xe712` placeholder, header pinned by the verifier |
-| G-16 | `payloadHash` commits to the payload but not to the varsig header `h` | verifier pins the header; proposal: commit to the whole SigPayload `{h, <tag>}` |
+| G-16 | `payloadHash` commits to the payload but not to the varsig header `h` | **resolved in v0.2.0**: `sigPayloadHash = keccak256(DAG-CBOR({h, "<tag>": payload}))` as the first field (varsig#28; bridge §3.1/§3.2) |
 | G-18 | §Policy: "unresolvable selector → statement false" vs "`!=` ≡ `not ==`" disagree on a missing path | statement rule wins: `!=` on an unresolvable selector is false; `not` still inverts |
 | G-19 | `any` "extends `or`", and empty `or` is true | `any` over an empty collection is false; `all` over empty is true |
 | G-20 | `[]` "expands out all of the children that match": filter or fail? | no filtering — a child that fails to resolve fails the whole selection |
@@ -267,6 +291,13 @@ Upstream issues (filed 2026-12-27, open): [ChainAgnostic/varsig#25](https://gith
 (EIP-712 domain), [#26](https://github.com/ChainAgnostic/varsig/issues/26) (G-01 `verifyingContract`),
 [#27](https://github.com/ChainAgnostic/varsig/issues/27) (G-15 EIP-712 encoding code),
 [#28](https://github.com/ChainAgnostic/varsig/issues/28) (G-16 header commitment),
-[ucan-wg/delegation#29](https://github.com/ucan-wg/delegation/issues/29) (G-14 `prf`). As of
-2026-12-27 21:10 KST none has a comment yet, so no design change was taken from review. Drafts remain in
-`docs/upstream-issues/`.
+[ucan-wg/delegation#29](https://github.com/ucan-wg/delegation/issues/29) (G-14 `prf`).
+
+**Review taken (2026-12-29 / 30).** On varsig#27, `brodewa369` (ucan-varsig-bridge) and this profile compared
+schemas; on 2026-12-29 (comment 8191149832) the bridge's `specs/eip712-varsig.md` §3.1/§3.2 — ten-field
+`UcanDelegation` and `UcanInvocation` with `sigPayloadHash`, `nonce` as `bytes`, `metaHash`, `prfHash` over the
+CID-link array, `cause` out of `UcanInvocation`, domain `chainId` = the issuer DID chain — were agreed as the
+canonical target, and the bridge recorded it in its §7 (commit `586bf8b`). **v0.2.0** adopts that schema (this
+section and §3) and ships the two-way interop check: the bridge's eight published vectors verify here
+(`test/bridge-interop.test.ts`, vendored in `vectors/interop-bridge/`), and this repo's valid EIP-712 vectors
+(14: 2 delegation, 9 invocation, 3 ethers-interop) verify under the bridge verifier at `586bf8b`.

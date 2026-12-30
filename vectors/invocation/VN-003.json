@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-003",
-  "schemaVersion": "m1-invocation-0.1.0",
+  "schemaVersion": "m1-invocation-0.2.0",
   "synthetic": true,
   "category": "valid",
   "title": "Subject invokes its own authority (empty prf, no aud)",
@@ -9,6 +9,7 @@
     "ucan-wg/invocation@0f4c11325af6aca298b565cc19e90009d10e0197 (v1.0.0) — payload iss, sub, aud?, cmd, args, prf, meta?, nonce, exp, iat?, cause?; tag ucan/inv@1.0.0; §Proofs / §Proof Chains",
     "ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816 (v1.0.0) — chain alignment (aud of each proof = iss of next), time bounds",
     "EIP-712 — typed structured data hashing and signing",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.2 (UcanInvocation, ten fields; cause stays out) taken as canonical for v0.2.0",
     "SPEC.md §3 (UcanInvocation typed data), §5 (verifier status order)"
   ],
   "context": {
@@ -22,7 +23,7 @@
     "expectedExecutor": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03"
   },
   "input": {
-    "envelope": "0x825841339962f35088e06ed5cff58a1646b317e4549369d2d63aee0b792a4abd74cacc6afcccab13cdb906775a0952ba53283503797504b4cb882c86de35c8399b470e1ca261684a3401ec01e7011b92ce036e7563616e2f696e7640312e302e30a763636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b3cdc6c6369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363707266806373756278406469643a706b683a6569703135353a3331343135393a3078373334376530653865363635643832616433653231393233656165653939386665306335626130336461726773a362746f73663431306673796e74686574696370617965656561737365746555534446436b616d6f756e744d696e6f727331353030303030303030303030303030303030656e6f6e6365581873796e7468657469632d696e762d6e6f6e63652d30303033",
+    "envelope": "0x8258417d8831002249615a0b096eb51916d0a9f5b34ef0ffd4245cf905f0cf9039326c59a04bcef8ac5bd6522f279489a88ca8f12a011ba5c7c013a3801469b3cc38091ba261684a3401ec01e7011b92ce036e7563616e2f696e7640312e302e30a763636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b3cdc6c6369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363707266806373756278406469643a706b683a6569703135353a3331343135393a3078373334376530653865363635643832616433653231393233656165653939386665306335626130336461726773a362746f73663431306673796e74686574696370617965656561737365746555534446436b616d6f756e744d696e6f727331353030303030303030303030303030303030656e6f6e6365581873796e7468657469632d696e762d6e6f6e63652d30303033",
     "typedData": {
       "types": {
         "EIP712Domain": [
@@ -45,7 +46,7 @@
         ],
         "UcanInvocation": [
           {
-            "name": "payloadHash",
+            "name": "sigPayloadHash",
             "type": "bytes32"
           },
           {
@@ -65,16 +66,8 @@
             "type": "string"
           },
           {
-            "name": "argsHash",
-            "type": "bytes32"
-          },
-          {
-            "name": "prf",
-            "type": "string[]"
-          },
-          {
             "name": "nonce",
-            "type": "string"
+            "type": "bytes"
           },
           {
             "name": "exp",
@@ -85,8 +78,12 @@
             "type": "uint64"
           },
           {
-            "name": "cause",
-            "type": "string"
+            "name": "argsHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "prfHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -98,25 +95,24 @@
         "verifyingContract": "0x0000000000000000000000000000000000000000"
       },
       "message": {
-        "payloadHash": "0x7bc03d7b569a6f48cb3c9c4347b4a8a030001bb3ab5b41b18376d72165c55ef0",
+        "sigPayloadHash": "0x822badafb06d215e328087f748be04249acf8253a52d35b8a8b8681c4459b951",
         "iss": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
         "sub": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
         "aud": "",
         "cmd": "/filecoin-pay/usdfc/spend",
-        "argsHash": "0x95d2493c501312e5cf133db05406fcb8ad83eac00739e489125e8ca7efb9be7e",
-        "prf": [],
         "nonce": "0x73796e7468657469632d696e762d6e6f6e63652d30303033",
         "exp": 1799150700,
         "iat": 0,
-        "cause": ""
+        "argsHash": "0x95d2493c501312e5cf133db05406fcb8ad83eac00739e489125e8ca7efb9be7e",
+        "prfHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421"
       }
     },
     "proofs": {}
   },
   "expected": {
     "state": "valid",
-    "cid": "bafyreihwvboy2jmcvs2hbtnzczg233vgnbxhuminl7gngi632efpvtnpva",
-    "digest": "0xcd11ae1e61c724ec43689f9963ae8d5000e5909281c38a73aaa0a7609fcc02dd",
+    "cid": "bafyreiglazaeehlzkh4q6kn75c2yy6n66rppabr2z4d2ivz6feid4gimiu",
+    "digest": "0x9f3a6dd8679529f45230bff76e9987570ec20a8ec10efb6c62843e49692ea808",
     "recoveredAddress": "0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
     "policyEvaluated": true,
     "roundTripSameCid": true

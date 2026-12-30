@@ -1,0 +1,115 @@
+{
+  "vectorId": "VE-016",
+  "schemaVersion": "m1-eip712-0.2.0",
+  "synthetic": true,
+  "category": "domain",
+  "title": "Expected domain chainId 314 does not match the issuer DID chain (eip155:314159)",
+  "description": "The verifier is configured with chainId 314 while iss is did:pkh:eip155:314159:<address>; a domain whose chainId differs from the issuer DID chain is refused.",
+  "specRefs": [
+    "ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pinned ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816)",
+    "EIP-712 — typed structured data hashing and signing",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0",
+    "docs/SPEC-OUTLINE.md §2.2 (UcanDelegation), §2.3 (payload commitment), §2.5 (states)",
+    "ChainAgnostic/varsig#27 — domain chainId MUST equal the did:pkh:eip155:<chainId> chain of iss"
+  ],
+  "context": {
+    "now": 1799150400,
+    "expectedAudience": "did:example:agent",
+    "expectedDomain": {
+      "name": "UCAN",
+      "version": "1",
+      "chainId": 314,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    }
+  },
+  "input": {
+    "envelope": "0x825841ebd8beff9ae0e50a14b69abae25793a9e3ae8da02bb7568a87ca8ab8e7da33eb4b0c123f4072c138b3d37cc3a00e86556a7b97402e0b7559621cc48058a342701ca261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a963617564716469643a6578616d706c653a6167656e7463636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a307837333437653065386536363564383261643365323139323365616565393938666530633562613033636e62661a6b398f8063706f6c8283623d3d662e617373657465555344464383623d3d682e6e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6373756278406469643a706b683a6569703135353a3331343135393a307837333437653065386536363564383261643365323139323365616565393938666530633562613033646d657461a1666c696d697473a4656173736574655553444643676e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6d77696e646f775365636f6e64731a00093a806e6d6178416d6f756e744d696e6f727332303030303030303030303030303030303030656e6f6e6365581873796e7468657469632d646c672d6e6f6e63652d30303031",
+    "typedData": {
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ],
+        "UcanDelegation": [
+          {
+            "name": "sigPayloadHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "iss",
+            "type": "string"
+          },
+          {
+            "name": "aud",
+            "type": "string"
+          },
+          {
+            "name": "sub",
+            "type": "string"
+          },
+          {
+            "name": "cmd",
+            "type": "string"
+          },
+          {
+            "name": "nonce",
+            "type": "bytes"
+          },
+          {
+            "name": "nbf",
+            "type": "uint64"
+          },
+          {
+            "name": "exp",
+            "type": "uint64"
+          },
+          {
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "metaHash",
+            "type": "bytes32"
+          }
+        ]
+      },
+      "primaryType": "UcanDelegation",
+      "domain": {
+        "name": "UCAN",
+        "version": "1",
+        "chainId": 314,
+        "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "message": {
+        "sigPayloadHash": "0xc2969f6f4318ab9bf347239dba88f75ec16f589c80bd47e447e852b20171b81b",
+        "iss": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
+        "aud": "did:example:agent",
+        "sub": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
+        "cmd": "/filecoin-pay/usdfc/spend",
+        "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303031",
+        "nbf": 1798934400,
+        "exp": 1799539200,
+        "policyHash": "0x66c7ae97e091c39eb7ce60b57f8840572c2ce6fdb8279f91c5dae559aad8d5d4",
+        "metaHash": "0x8bf140c1a78589a56da4d43d25d669b563db83d57fd15a1a5f45f778eaa0b418"
+      }
+    }
+  },
+  "expected": {
+    "state": "domain_mismatch",
+    "cid": "bafyreidgrkm334whq3snqfvtcwvlbrldgcglqc62vam2kfkxwujfrelhra"
+  }
+}

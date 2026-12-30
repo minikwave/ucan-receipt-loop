@@ -1,12 +1,13 @@
 {
   "vectorId": "VI-002",
-  "schemaVersion": "m1-eip712-0.1.0",
+  "schemaVersion": "m1-eip712-0.2.0",
   "synthetic": true,
   "category": "interop-real-signer",
   "title": "ethers v6 signTypedData: Powerline delegation, no limits (account 1)",
   "description": "Signature produced by ethers 6.18.0 Wallet.signTypedData (eth_signTypedData_v4 equivalent) from the public test mnemonic; must verify valid and recover 0x70997970C51812dc3A010C7d01b50e0d17dc79C8.",
   "specRefs": [
     "EIP-712 / eth_signTypedData_v4",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0",
     "docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)"
   ],
   "context": {
@@ -20,7 +21,7 @@
     }
   },
   "input": {
-    "envelope": "0x8258415fce36ae6ae541793ac754d52065743405cebe32ffa31dcd46b50399d32ff438701ee6aa6c699a708e84c9ceccc2b8766f4226248b6f7340a6197d8d395273ca1ca261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783730393937393730633531383132646333613031306337643031623530653064313764633739633863706f6c8063737562f6656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303032",
+    "envelope": "0x8258418a835d84344e1773827d4627843bd74a3c2484641e97fdd88d1677b0133acc3939ef44b449509fc13abfbe74dee48631bf5dfdf0609f7793db6b37f2c13ccf981ba261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783730393937393730633531383132646333613031306337643031623530653064313764633739633863706f6c8063737562f6656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303032",
     "typedData": {
       "types": {
         "EIP712Domain": [
@@ -43,7 +44,7 @@
         ],
         "UcanDelegation": [
           {
-            "name": "payloadHash",
+            "name": "sigPayloadHash",
             "type": "bytes32"
           },
           {
@@ -63,24 +64,8 @@
             "type": "string"
           },
           {
-            "name": "policyHash",
-            "type": "bytes32"
-          },
-          {
-            "name": "asset",
-            "type": "string"
-          },
-          {
-            "name": "network",
-            "type": "string"
-          },
-          {
-            "name": "maxAmountMinor",
-            "type": "uint256"
-          },
-          {
-            "name": "windowSeconds",
-            "type": "uint64"
+            "name": "nonce",
+            "type": "bytes"
           },
           {
             "name": "nbf",
@@ -91,8 +76,12 @@
             "type": "uint64"
           },
           {
-            "name": "nonce",
-            "type": "string"
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "metaHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -104,26 +93,23 @@
         "verifyingContract": "0x0000000000000000000000000000000000000000"
       },
       "message": {
-        "payloadHash": "0x2634fae52dca1df9d74adee7414cf1294c3a1e1df3e9d762a4eb1336d492fd26",
+        "sigPayloadHash": "0x01beebd2f1ce7385705c8fe54c6deea57d119a6d70e21a347bf16f7f9d037156",
         "iss": "did:pkh:eip155:314159:0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
         "aud": "did:example:agent",
         "sub": "",
         "cmd": "/storage/read",
-        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "asset": "",
-        "network": "",
-        "maxAmountMinor": "0",
-        "windowSeconds": 0,
+        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303032",
         "nbf": 0,
         "exp": 1799539200,
-        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303032"
+        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
+        "metaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
       }
     }
   },
   "expected": {
     "state": "valid",
-    "cid": "bafyreigvwpziralro6236coxxufji7dqtrfktjiv5ca2zsvjr54zsjahf4",
-    "digest": "0x5db6ed2d29782e77c9b9438a8f78eb4e05307029d4cdcf20d8832b213d07a72d",
+    "cid": "bafyreifezovnodjhpx34bhdz3enk44upuavsthll57wg5gdhekefjgzxia",
+    "digest": "0x34f04a3478b6345111ead04ab2f7594203f587de878907286cbbd3ae04aae658",
     "recoveredAddress": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
     "roundTripSameCid": true
   },

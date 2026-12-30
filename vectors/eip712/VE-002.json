@@ -1,13 +1,14 @@
 {
   "vectorId": "VE-002",
-  "schemaVersion": "m1-eip712-0.1.0",
+  "schemaVersion": "m1-eip712-0.2.0",
   "synthetic": true,
   "category": "valid",
-  "title": "Valid Powerline delegation (sub = null, no nbf, no limits)",
-  "description": "sub null maps to \"\" in typed data, absent nbf to 0, absent limits to empty/zero projection; still verifies and round-trips.",
+  "title": "Valid Powerline delegation (sub = null, no nbf, no meta)",
+  "description": "sub null maps to \"\" in typed data, absent nbf to 0, absent meta to a zero metaHash; still verifies and round-trips.",
   "specRefs": [
     "ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pinned ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816)",
     "EIP-712 — typed structured data hashing and signing",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0",
     "docs/SPEC-OUTLINE.md §2.2 (UcanDelegation), §2.3 (payload commitment), §2.5 (states)"
   ],
   "context": {
@@ -21,7 +22,7 @@
     }
   },
   "input": {
-    "envelope": "0x825841c03206aa4cb6fbe44ad1e2647b9209e151ad7e13fb1ed9997cba3a8bde0e9f220188cd324013d96dc44bc14351b06080aed1afb7c3f54147087fa065d1f4f0621ba261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363706f6c8063737562f6656e6f6e6365581873796e7468657469632d646c672d6e6f6e63652d30303032",
+    "envelope": "0x825841d78a6b956c6675639bb04d29a9db84e9aa276a1c17951ffed37d0789aa713e044d6f00c3b28c3a1c1ab2e02dc3fa28e0afa8e993721aafd52a81d3531bd6f2d41ca261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a763617564716469643a6578616d706c653a6167656e7463636d646d2f73746f726167652f72656164636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a30783733343765306538653636356438326164336532313932336561656539393866653063356261303363706f6c8063737562f6656e6f6e6365581873796e7468657469632d646c672d6e6f6e63652d30303032",
     "typedData": {
       "types": {
         "EIP712Domain": [
@@ -44,7 +45,7 @@
         ],
         "UcanDelegation": [
           {
-            "name": "payloadHash",
+            "name": "sigPayloadHash",
             "type": "bytes32"
           },
           {
@@ -64,24 +65,8 @@
             "type": "string"
           },
           {
-            "name": "policyHash",
-            "type": "bytes32"
-          },
-          {
-            "name": "asset",
-            "type": "string"
-          },
-          {
-            "name": "network",
-            "type": "string"
-          },
-          {
-            "name": "maxAmountMinor",
-            "type": "uint256"
-          },
-          {
-            "name": "windowSeconds",
-            "type": "uint64"
+            "name": "nonce",
+            "type": "bytes"
           },
           {
             "name": "nbf",
@@ -92,8 +77,12 @@
             "type": "uint64"
           },
           {
-            "name": "nonce",
-            "type": "string"
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "metaHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -105,26 +94,23 @@
         "verifyingContract": "0x0000000000000000000000000000000000000000"
       },
       "message": {
-        "payloadHash": "0xee4d5353be69a83b9b58e05f1fdb4ee5ec017b6369b0309e6a877fbb3a225ea0",
+        "sigPayloadHash": "0xdb19fd0493037e93246675784cb2ea7186cab51b3d17a0ad1a4496317f9344d8",
         "iss": "did:pkh:eip155:314159:0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
         "aud": "did:example:agent",
         "sub": "",
         "cmd": "/storage/read",
-        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "asset": "",
-        "network": "",
-        "maxAmountMinor": "0",
-        "windowSeconds": 0,
+        "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032",
         "nbf": 0,
         "exp": 1799539200,
-        "nonce": "0x73796e7468657469632d646c672d6e6f6e63652d30303032"
+        "policyHash": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
+        "metaHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
       }
     }
   },
   "expected": {
     "state": "valid",
-    "cid": "bafyreiar473ojdxdqtcpcvhgwjgfw4qlfptjsweftze33vnjk74sc2t564",
-    "digest": "0x90902ee6b967fc5b646e386fde04c5c4ac8c25ac0b460aeaeba284beb07a98da",
+    "cid": "bafyreie4y5z5yxofklei5kn6scqtyjnud4dgylxaf6vsbkjbav4of2mm2m",
+    "digest": "0xd19796ad8784d2274fca873b2b57d7b26356240d094910a8fa10edac18506bc9",
     "recoveredAddress": "0x7347e0e8e665d82ad3e21923eaee998fe0c5ba03",
     "roundTripSameCid": true
   }

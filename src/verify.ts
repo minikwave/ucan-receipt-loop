@@ -80,6 +80,12 @@ export function addressFromDid(did: string): string | null {
   return m ? m[2]!.toLowerCase() : null;
 }
 
+/** did:pkh:eip155:<chainId>:<address>  ->  chainId, or null when the DID is not that form. */
+export function chainIdFromDid(did: string): number | null {
+  const m = /^did:pkh:eip155:(\d+):0x[0-9a-fA-F]{40}$/.exec(did);
+  return m ? Number(m[1]) : null;
+}
+
 export function addressFromPublicKey(uncompressed: Uint8Array): string {
   return toHex0x(keccak(uncompressed.subarray(1)).subarray(12));
 }
@@ -157,7 +163,7 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
     return { state: 'malformed', reason: 'unknown varsig header (accepted: EIP-712 secp256k1, WebAuthn P-256)', cid };
   }
   const p = env.payload;
-  const expectedMsg = payloadToMessage(p);
+  const expectedMsg = payloadToMessage(p, env.header);
   const td: TypedData = input.typedData ?? {
     types: DELEGATION_TYPES,
     primaryType: 'UcanDelegation',
@@ -169,6 +175,15 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
   }
   const dk = sameDomain(td.domain, domainRecord(ctx.expectedDomain));
   if (dk) return { state: 'domain_mismatch', reason: `EIP-712 domain field differs: ${dk}`, cid };
+  // varsig#27 / bridge spec §2 (confirmed 2026-12-29): the domain chainId MUST equal the chain of
+  // the issuer's did:pkh:eip155:<chainId> DID. (The bridge's vocabulary calls a mismatching domain a
+  // signer_mismatch; in our state model the domain check is `domain_mismatch`.)
+  if (profileOf(env.header) === 'eip712-secp256k1') {
+    const chain = chainIdFromDid(p.iss);
+    if (chain !== null && chain !== ctx.expectedDomain.chainId) {
+      return { state: 'domain_mismatch', reason: `issuer DID chain ${chain} != expected domain chainId ${ctx.expectedDomain.chainId}`, cid };
+    }
+  }
 
   // What-you-see-is-what-you-sign: every displayed scalar must equal the value recomputed from the payload.
   const diff = Object.keys(expectedMsg).filter(

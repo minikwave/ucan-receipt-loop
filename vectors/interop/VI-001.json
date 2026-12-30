@@ -1,12 +1,13 @@
 {
   "vectorId": "VI-001",
-  "schemaVersion": "m1-eip712-0.1.0",
+  "schemaVersion": "m1-eip712-0.2.0",
   "synthetic": true,
   "category": "interop-real-signer",
   "title": "ethers v6 signTypedData: 7-day capped USDFC delegation (account 0)",
   "description": "Signature produced by ethers 6.18.0 Wallet.signTypedData (eth_signTypedData_v4 equivalent) from the public test mnemonic; must verify valid and recover 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266.",
   "specRefs": [
     "EIP-712 / eth_signTypedData_v4",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0",
     "docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)"
   ],
   "context": {
@@ -20,7 +21,7 @@
     }
   },
   "input": {
-    "envelope": "0x8258414b81cf1a0c1c21c3d90db37fb5c2b91b582c126776ae77444e600172e3e135c562e861cdd6fb2ed2dbdcdeb457248bcd14bfdee4bf8b4a20a73b53a23b628bb81ca261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a963617564716469643a6578616d706c653a6167656e7463636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a307866333966643665353161616438386636663463653661623838323732373963666666623932323636636e62661a6b398f8063706f6c8283623d3d662e617373657465555344464383623d3d682e6e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6373756278406469643a706b683a6569703135353a3331343135393a307866333966643665353161616438386636663463653661623838323732373963666666623932323636646d657461a1666c696d697473a4656173736574655553444643676e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6d77696e646f775365636f6e64731a00093a806e6d6178416d6f756e744d696e6f727332303030303030303030303030303030303030656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303031",
+    "envelope": "0x8258418c50b4ee1f16692bc18f2e1f4eece3314f625b8983438b0960e84f0c83b2fdf84584498da3cfd71edc8128c9a275d78b23bf4eb7f6a3828c6c73a550749423a51ca261684a3401ec01e7011b92ce036e7563616e2f646c6740312e302e30a963617564716469643a6578616d706c653a6167656e7463636d6478192f66696c65636f696e2d7061792f75736466632f7370656e64636578701a6b42ca006369737378406469643a706b683a6569703135353a3331343135393a307866333966643665353161616438386636663463653661623838323732373963666666623932323636636e62661a6b398f8063706f6c8283623d3d662e617373657465555344464383623d3d682e6e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6373756278406469643a706b683a6569703135353a3331343135393a307866333966643665353161616438386636663463653661623838323732373963666666623932323636646d657461a1666c696d697473a4656173736574655553444643676e6574776f726b7466696c65636f696e2d63616c6962726174696f6e6d77696e646f775365636f6e64731a00093a806e6d6178416d6f756e744d696e6f727332303030303030303030303030303030303030656e6f6e63655819696e7465726f702d6574686572732d6e6f6e63652d30303031",
     "typedData": {
       "types": {
         "EIP712Domain": [
@@ -43,7 +44,7 @@
         ],
         "UcanDelegation": [
           {
-            "name": "payloadHash",
+            "name": "sigPayloadHash",
             "type": "bytes32"
           },
           {
@@ -63,24 +64,8 @@
             "type": "string"
           },
           {
-            "name": "policyHash",
-            "type": "bytes32"
-          },
-          {
-            "name": "asset",
-            "type": "string"
-          },
-          {
-            "name": "network",
-            "type": "string"
-          },
-          {
-            "name": "maxAmountMinor",
-            "type": "uint256"
-          },
-          {
-            "name": "windowSeconds",
-            "type": "uint64"
+            "name": "nonce",
+            "type": "bytes"
           },
           {
             "name": "nbf",
@@ -91,8 +76,12 @@
             "type": "uint64"
           },
           {
-            "name": "nonce",
-            "type": "string"
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "metaHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -104,26 +93,23 @@
         "verifyingContract": "0x0000000000000000000000000000000000000000"
       },
       "message": {
-        "payloadHash": "0xf0841aae1a20af655104f68b951265b2d4ac281af2a9d3ef885bfc3a590533dd",
+        "sigPayloadHash": "0xd50588a521d39203ba4b4b8c65367ffa2275eccea43a1f367b4740324b0bbd11",
         "iss": "did:pkh:eip155:314159:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
         "aud": "did:example:agent",
         "sub": "did:pkh:eip155:314159:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
         "cmd": "/filecoin-pay/usdfc/spend",
-        "policyHash": "0x66c7ae97e091c39eb7ce60b57f8840572c2ce6fdb8279f91c5dae559aad8d5d4",
-        "asset": "USDFC",
-        "network": "filecoin-calibration",
-        "maxAmountMinor": "2000000000000000000",
-        "windowSeconds": 604800,
+        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303031",
         "nbf": 1798934400,
         "exp": 1799539200,
-        "nonce": "0x696e7465726f702d6574686572732d6e6f6e63652d30303031"
+        "policyHash": "0x66c7ae97e091c39eb7ce60b57f8840572c2ce6fdb8279f91c5dae559aad8d5d4",
+        "metaHash": "0x8bf140c1a78589a56da4d43d25d669b563db83d57fd15a1a5f45f778eaa0b418"
       }
     }
   },
   "expected": {
     "state": "valid",
-    "cid": "bafyreihc74qaueu55scmkpf7n2a2sg3fwnylwtcvrzdub53ayedyzoewl4",
-    "digest": "0x29cf9c0227a69c0feb8969d0745f44de28dd596bc5f13dd62e22b50cde2f6d28",
+    "cid": "bafyreieq6f4xpul7uj7ritmprpihqjsfnmzklymvaeiufd5id76qf7sf2q",
+    "digest": "0x4d9a1a2d117b6a4d3df403494347d40409633e501366a10ca38838f5c2968393",
     "recoveredAddress": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
     "roundTripSameCid": true
   },

@@ -13,7 +13,9 @@
    expires", warning).
 2. **Spend limits** (highlighted block, always first among the conditions) — every numeric upper bound on an
    amount-like path (`<`, `<=`, and `==` on a path whose last segment matches `amount*`, `value`, `max*`,
-   `limit*`), plus `meta.limits` (`maxAmountMinor` / `asset` / `network` / `windowSeconds`). Show the
+   `limit*`), plus `meta.limits` (`maxAmountMinor` / `asset` / `network` / `windowSeconds`) when present in the
+   sidecar (since v0.2.0 `meta` is not a typed-data field — it is committed through `metaHash` /
+   `sigPayloadHash` — so the wallet shows it out-of-band next to `pol`). Show the
    integer minor units **and** the decimal value with the asset's decimals, e.g. `≤ 1.5 USDFC
    (1500000000000000000 minor units)`. When `meta.limits` and the `pol` bound disagree, show both and warn:
    the `pol` bound is the one the executor enforces.

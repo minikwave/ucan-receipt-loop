@@ -57,11 +57,13 @@ export function main(argv: string[]): number {
     }
     case 'show-typed-data': {
       const env = decodeEnvelope(fromHex(v.input.envelope));
-      console.log(JSON.stringify(toTypedData(env.payload, ctx.expectedDomain), null, 2));
+      console.log(JSON.stringify(toTypedData(env.payload, ctx.expectedDomain, env.header), null, 2));
       return 0;
     }
-    case 'digest':
-      return printDigest(toTypedData(decodeEnvelope(fromHex(v.input.envelope)).payload, ctx.expectedDomain));
+    case 'digest': {
+      const env = decodeEnvelope(fromHex(v.input.envelope));
+      return printDigest(toTypedData(env.payload, ctx.expectedDomain, env.header));
+    }
     case 'round-trip': {
       const r = roundTrip(input.envelope, ctx.expectedDomain);
       console.log(JSON.stringify(r, null, 2));
@@ -89,11 +91,13 @@ function invocationCmd(cmd: string, file: string, v: Parameters<typeof vectorToI
     }
     case 'show-typed-data': {
       const env = decodeInvocationEnvelope(input.envelope);
-      console.log(JSON.stringify(invocationTypedData(env.payload, ctx.expectedDomain), null, 2));
+      console.log(JSON.stringify(invocationTypedData(env.payload, ctx.expectedDomain, env.header), null, 2));
       return 0;
     }
-    case 'digest':
-      return printDigest(invocationTypedData(decodeInvocationEnvelope(input.envelope).payload, ctx.expectedDomain));
+    case 'digest': {
+      const env = decodeInvocationEnvelope(input.envelope);
+      return printDigest(invocationTypedData(env.payload, ctx.expectedDomain, env.header));
+    }
     case 'round-trip': {
       const r = invocationRoundTrip(input.envelope, ctx.expectedDomain, envelopeCid);
       console.log(JSON.stringify(r, null, 2));

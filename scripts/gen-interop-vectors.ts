@@ -71,7 +71,7 @@ export async function buildInteropVectors(): Promise<InteropVector[]> {
       category: 'interop-real-signer',
       title: c.title,
       description: `Signature produced by ethers ${ethersVersion} Wallet.signTypedData (eth_signTypedData_v4 equivalent) from the public test mnemonic; must verify valid and recover ${w.address}.`,
-      specRefs: ['EIP-712 / eth_signTypedData_v4', 'docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)'],
+      specRefs: ['EIP-712 / eth_signTypedData_v4', 'ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0', 'docs/SPEC-OUTLINE.md §2.2, §2.6 (real-wallet acceptance criterion)'],
       context: { now: NOW, expectedAudience: 'did:example:agent', expectedDomain: DOMAIN },
       input: { envelope: toHex0x(env), typedData: td },
       expected: { state: 'valid', cid: envelopeCid(env), digest: toHex0x(digest(td)), recoveredAddress: w.address.toLowerCase(), roundTripSameCid: roundTrip(env, DOMAIN).sameCid },

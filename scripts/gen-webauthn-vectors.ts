@@ -12,11 +12,12 @@ import { base58btc } from 'multiformats/bases/base58';
 import { utf8ToBytes, toHex0x, concatBytes, varint } from '../src/bytes.ts';
 import { digest, type TypedData } from '../src/eip712.ts';
 import { toTypedData, type DelegationPayload, type Domain } from '../src/delegation.ts';
+import { VARSIG_WEBAUTHN_P256 } from '../src/signer.ts';
 import { signAssertion, highSTwin, FLAG_UP, FLAG_UV } from '../src/webauthn.ts';
 import type { State } from '../src/verify.ts';
 import { DOMAIN } from './gen-vectors.ts';
 
-export const WEBAUTHN_SCHEMA_VERSION = 'm1-webauthn-0.1.0';
+export const WEBAUTHN_SCHEMA_VERSION = 'm1-webauthn-0.2.0';
 export const RP_ID = 'wallet.example';
 export const ORIGIN = 'https://wallet.example';
 
@@ -49,6 +50,7 @@ const REFS = [
   'W3C WebAuthn Level 3 — §6.1 authenticator data, §5.8.1 CollectedClientData, §7.2 verifying an authentication assertion',
   'docs/SPEC-OUTLINE.md §2.4 (WebAuthn P-256 profile), §2.5 (states); gap G-07',
   'EIP-712 — the challenge is the typed-data digest of the UcanDelegation',
+  'ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b §3.1 UcanDelegation (ten fields) for v0.2.0; the passkey signs the same typed data with sigPayloadHash over the P-256 header',
 ];
 
 function payload(): DelegationPayload {
@@ -68,7 +70,7 @@ function payload(): DelegationPayload {
 const hex = toHex0x;
 
 export function buildWebAuthnVectors(): WebAuthnVector[] {
-  const td = toTypedData(payload(), DOMAIN);
+  const td = toTypedData(payload(), DOMAIN, VARSIG_WEBAUTHN_P256);
   const d = digest(td);
   const good = signAssertion({ secretKey: PASSKEY, digest: d, origin: ORIGIN, rpId: RP_ID });
   const out: WebAuthnVector[] = [];
@@ -126,11 +128,11 @@ export function buildWebAuthnVectors(): WebAuthnVector[] {
   add('VW-012', 'malformed', 'clientDataJSON is not JSON', 'clientDataJSON truncated mid-object.', 'malformed', { ...good, clientDataJSON: good.clientDataJSON.subarray(0, 20) });
   add('VW-013', 'malformed', 'authenticatorData shorter than 37 bytes', 'authenticatorData truncated to 36 bytes.', 'malformed', { ...good, authenticatorData: good.authenticatorData.subarray(0, 36) });
   add('VW-014', 'malformed', 'signature is not DER', 'Raw 64-byte r‖s supplied where DER is required.', 'malformed', { ...good, signature: p256.Signature.fromBytes(good.signature, 'der').toBytes('compact') });
-  const shown: TypedData = { ...td, message: { ...td.message, maxAmountMinor: '1000000000000000001' } };
-  add('VW-015', 'tampered-field', 'typed data cap changed after the passkey signed', 'Presented typed data has cap +1 minor unit; the assertion challenge is the original digest.', 'payload_mismatch', good, shown);
+  const shown: TypedData = { ...td, message: { ...td.message, exp: Number(td.message.exp) + 1 } };
+  add('VW-015', 'tampered-field', 'typed data expiry changed after the passkey signed', 'Presented typed data has exp + 1; the assertion challenge is the original digest.', 'payload_mismatch', good, shown);
   add('VW-016', 'wrong-domain', 'typed data for chainId 314, verifier expects 314159', 'Assertion valid for the chainId-314 digest; domain check fails first.', 'domain_mismatch',
-    signAssertion({ secretKey: PASSKEY, digest: digest(toTypedData(payload(), { ...DOMAIN, chainId: 314 })), origin: ORIGIN, rpId: RP_ID }),
-    toTypedData(payload(), { ...DOMAIN, chainId: 314 }));
+    signAssertion({ secretKey: PASSKEY, digest: digest(toTypedData(payload(), { ...DOMAIN, chainId: 314 }, VARSIG_WEBAUTHN_P256)), origin: ORIGIN, rpId: RP_ID }),
+    toTypedData(payload(), { ...DOMAIN, chainId: 314 }, VARSIG_WEBAUTHN_P256));
   void FLAG_UV;
   return out;
 }

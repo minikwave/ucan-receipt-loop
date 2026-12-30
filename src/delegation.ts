@@ -23,8 +23,10 @@ export interface DelegationPayload {
 }
 
 /**
- * Readable spend-cap projection (SPEC-OUTLINE §2.2, gap G-03). PROVISIONAL: carried in the
- * payload under meta.limits, because delegation v1.0.0 has no dedicated field for it.
+ * Readable spend-cap projection (SPEC-OUTLINE §2.2, gap G-03). Carried in the payload under
+ * meta.limits (delegation v1.0.0 has no dedicated field for it). Since v0.2.0 it is NOT a typed-data
+ * field — it stays committed through sigPayloadHash/metaHash and is only used for verify()'s
+ * human-readable `display.limit`; a profile that wants it wallet-visible can define its own primaryType.
  */
 export interface Limits {
   asset: string;
@@ -40,6 +42,21 @@ export interface Domain {
   verifyingContract: string;
 }
 
+export const ZERO_BYTES32 = '0x' + '0'.repeat(64);
+
+/**
+ * UcanDelegation — v0.2.0 schema, i.e. brodewa369/ucan-varsig-bridge@586bf8b `specs/eip712-varsig.md`
+ * §3.1 taken as canonical in ChainAgnostic/varsig#27 (comment 2026-12-29). Ten fields, in the order
+ * the EIP-712 type hash uses:
+ *   sigPayloadHash = keccak256(DAG-CBOR(SigPayload)) — SigPayload = { h, "ucan/dlg@1.0.0": payload },
+ *                    so the varsig header h and the whole payload (incl. meta.limits) are committed;
+ *   nonce is EIP-712 `bytes` (keccak256 of the payload byte string), rendered 0x-hex;
+ *   metaHash = keccak256(DAG-CBOR(meta)), bytes32(0) when absent.
+ * The v0.1.0 readable spend-cap projection (asset / network / maxAmountMinor / windowSeconds) is
+ * gone from the struct: it stays committed through sigPayloadHash (and shows up in verify()'s
+ * `display` from meta.limits). G-14: delegation v1.0.0 has no `prf` field — proofs travel with the
+ * invocation (`UcanInvocation.prfHash`).
+ */
 export const DELEGATION_TYPES: TypedTypes = {
   EIP712Domain: [
     { name: 'name', type: 'string' },
@@ -48,21 +65,16 @@ export const DELEGATION_TYPES: TypedTypes = {
     { name: 'verifyingContract', type: 'address' },
   ],
   UcanDelegation: [
-    { name: 'payloadHash', type: 'bytes32' },
+    { name: 'sigPayloadHash', type: 'bytes32' },
     { name: 'iss', type: 'string' },
     { name: 'aud', type: 'string' },
     { name: 'sub', type: 'string' },
     { name: 'cmd', type: 'string' },
-    { name: 'policyHash', type: 'bytes32' },
-    { name: 'asset', type: 'string' },
-    { name: 'network', type: 'string' },
-    { name: 'maxAmountMinor', type: 'uint256' },
-    { name: 'windowSeconds', type: 'uint64' },
+    { name: 'nonce', type: 'bytes' },
     { name: 'nbf', type: 'uint64' },
     { name: 'exp', type: 'uint64' },
-    { name: 'nonce', type: 'string' },
-    // G-14 (resolved locally): delegation v1.0.0 has no `prf` field — proofs travel with the
-    // invocation (`UcanInvocation.prf`), so the always-empty `string[] prf` was removed.
+    { name: 'policyHash', type: 'bytes32' },
+    { name: 'metaHash', type: 'bytes32' },
   ],
 };
 
@@ -91,10 +103,23 @@ export function encodePayload(p: DelegationPayload): Uint8Array {
   return dagCbor.encode(stripUndefined(p));
 }
 
-function stripUndefined(p: DelegationPayload): Record<string, unknown> {
+function stripUndefined(p: object): Record<string, unknown> {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(p)) if (v !== undefined) o[k] = v;
   return o;
+}
+
+/**
+ * SigPayload = { h: varsig-header, "<tag>": payload } — the DAG-CBOR bytes the UCAN v1 signature
+ * covers. keccak256 of these bytes is `sigPayloadHash`, the first field of both typed-data structs,
+ * so swapping the header (algorithm/encoding confusion, G-16 / varsig#28) changes the digest.
+ */
+export function sigPayloadOf(header: Uint8Array, tag: string, payload: object): Uint8Array {
+  return dagCbor.encode({ h: header, [tag]: stripUndefined(payload) });
+}
+
+export function sigPayloadHashOf(header: Uint8Array, tag: string, payload: object): string {
+  return toHex0x(keccak(sigPayloadOf(header, tag, payload)));
 }
 
 export function limitsOf(p: DelegationPayload): Limits | null {
@@ -102,23 +127,22 @@ export function limitsOf(p: DelegationPayload): Limits | null {
   return l ?? null;
 }
 
-/** Payload -> EIP-712 message (the scalars a wallet shows). Pure function of the payload. */
-export function payloadToMessage(p: DelegationPayload): Record<string, string | number> {
-  const l = limitsOf(p);
+/**
+ * Payload -> EIP-712 message (the scalars a wallet shows and signs). `header` is the envelope's
+ * varsig header h, which enters `sigPayloadHash`; it defaults to the EIP-712 secp256k1 profile.
+ */
+export function payloadToMessage(p: DelegationPayload, header: Uint8Array = VARSIG_EIP712_SECP256K1): Record<string, string | number> {
   return {
-    payloadHash: toHex0x(keccak(encodePayload(p))),
+    sigPayloadHash: sigPayloadHashOf(header, DELEGATION_TAG, p),
     iss: p.iss,
     aud: p.aud,
     sub: p.sub ?? '',
     cmd: p.cmd,
-    policyHash: toHex0x(keccak(dagCbor.encode(p.pol))),
-    asset: l?.asset ?? '',
-    network: l?.network ?? '',
-    maxAmountMinor: l?.maxAmountMinor ?? '0',
-    windowSeconds: l?.windowSeconds ?? 0,
+    nonce: toHex0x(p.nonce),
     nbf: p.nbf ?? 0,
     exp: p.exp ?? 0,
-    nonce: toHex0x(p.nonce),
+    policyHash: toHex0x(keccak(dagCbor.encode(p.pol))),
+    metaHash: p.meta === undefined ? ZERO_BYTES32 : toHex0x(keccak(dagCbor.encode(p.meta))),
   };
 }
 
@@ -126,12 +150,12 @@ export function domainRecord(d: Domain): Record<string, string | number> {
   return { name: d.name, version: d.version, chainId: d.chainId, verifyingContract: d.verifyingContract };
 }
 
-export function toTypedData(p: DelegationPayload, d: Domain): TypedData {
+export function toTypedData(p: DelegationPayload, d: Domain, header: Uint8Array = VARSIG_EIP712_SECP256K1): TypedData {
   return {
     types: DELEGATION_TYPES,
     primaryType: 'UcanDelegation',
     domain: domainRecord(d),
-    message: payloadToMessage(p),
+    message: payloadToMessage(p, header),
   };
 }
 
@@ -142,16 +166,23 @@ export interface Sidecar {
 }
 
 /**
- * EIP-712 message (+ sidecar) -> payload. The typed data commits to `pol` only by hash and does not
- * carry `meta`, so both come from the sidecar and are checked against the commitments.
+ * EIP-712 message (+ sidecar) -> payload. The typed data commits to `pol` and `meta` only by hash
+ * (policyHash, metaHash), so both come from the sidecar and are checked against the commitments;
+ * the rebuilt payload must then reproduce `sigPayloadHash` with the envelope's header.
  * Known lossy points (documented, see README "Round trip"):
  *   - nbf: 0 in typed data means "absent"; an explicit `nbf: 0` in the payload cannot be restored.
  *   - exp: 0 in typed data means `null` (G-06); an explicit `exp: 0` cannot be restored.
  *   - sub: "" means `null` (Powerline).
  */
-export function messageToPayload(m: Record<string, unknown>, side: Sidecar): DelegationPayload {
+export function messageToPayload(m: Record<string, unknown>, side: Sidecar, header: Uint8Array = VARSIG_EIP712_SECP256K1): DelegationPayload {
   const polHash = toHex0x(keccak(dagCbor.encode(side.pol)));
-  if (polHash !== m.policyHash) throw new Error('sidecar pol does not match policyHash');
+  if (polHash !== String(m.policyHash).toLowerCase()) throw new Error('sidecar pol does not match policyHash');
+  const metaHash = String(m.metaHash).toLowerCase();
+  if (side.meta === undefined) {
+    if (metaHash !== ZERO_BYTES32) throw new Error('sidecar meta is absent but metaHash is non-zero');
+  } else if (toHex0x(keccak(dagCbor.encode(side.meta))) !== metaHash) {
+    throw new Error('sidecar meta does not match metaHash');
+  }
   const nbf = Number(m.nbf);
   const exp = Number(m.exp);
   const p: DelegationPayload = {
@@ -165,14 +196,9 @@ export function messageToPayload(m: Record<string, unknown>, side: Sidecar): Del
   };
   if (side.meta !== undefined) p.meta = side.meta;
   if (nbf !== 0) p.nbf = nbf;
-  // Re-assert the readable projection matches the meta the sidecar supplied.
-  const l = limitsOf(p);
-  if ((l?.asset ?? '') !== m.asset || (l?.maxAmountMinor ?? '0') !== String(m.maxAmountMinor)) {
-    throw new Error('sidecar meta.limits does not match the typed-data spend-cap projection');
-  }
   // Canonical key order for DAG-CBOR is handled by the encoder; field order here is irrelevant.
-  if (toHex0x(keccak(encodePayload(p))) !== m.payloadHash) {
-    throw new Error('rebuilt payload does not match payloadHash (lossy field, see README)');
+  if (sigPayloadHashOf(header, DELEGATION_TAG, p) !== String(m.sigPayloadHash).toLowerCase()) {
+    throw new Error('rebuilt payload does not match sigPayloadHash (lossy field, see README)');
   }
   return p;
 }
@@ -244,11 +270,11 @@ export function envelopeCid(bytes: Uint8Array): string {
 export function roundTrip(envelope: Uint8Array, d: Domain): { sameCid: boolean; before: string; after: string; error?: string } {
   const before = envelopeCid(envelope);
   const env = decodeEnvelope(envelope);
-  const td = toTypedData(env.payload, d);
+  const td = toTypedData(env.payload, d, env.header);
   try {
     const side: Sidecar = { pol: env.payload.pol };
     if (env.payload.meta !== undefined) side.meta = env.payload.meta;
-    const rebuilt = messageToPayload(td.message, side);
+    const rebuilt = messageToPayload(td.message, side, env.header);
     const after = envelopeCid(encodeEnvelope(env.signature, rebuilt, env.header));
     return { sameCid: before === after, before, after };
   } catch (e) {

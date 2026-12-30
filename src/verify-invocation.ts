@@ -20,7 +20,7 @@
 import { toHex0x } from './bytes.ts';
 import { digest, type TypedData } from './eip712.ts';
 import { MalformedError, decodeEnvelope, envelopeCid, domainRecord, type Domain, type DelegationPayload } from './delegation.ts';
-import { verify, sameDomain, normalise, type State } from './verify.ts';
+import { verify, sameDomain, normalise, chainIdFromDid, type State } from './verify.ts';
 import { checkSignature, profileOf, type SignerProfile, type WebAuthnContext } from './signer.ts';
 import type { ReplayStore } from './store.ts';
 import { evaluatePolicy, validatePolicy, PolicyError } from './policy.ts';
@@ -105,7 +105,7 @@ export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVe
     return { state: 'malformed', reason: 'unknown varsig header (accepted: EIP-712 secp256k1, WebAuthn P-256)', cid, ...pe };
   }
   const p: InvocationPayload = env.payload;
-  const expectedMsg = invocationToMessage(p);
+  const expectedMsg = invocationToMessage(p, env.header);
   const td: TypedData = input.typedData ?? {
     types: INVOCATION_TYPES, primaryType: 'UcanInvocation', domain: domainRecord(ctx.expectedDomain), message: expectedMsg,
   };
@@ -114,6 +114,13 @@ export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVe
   }
   const dk = sameDomain(td.domain, domainRecord(ctx.expectedDomain));
   if (dk) return { state: 'domain_mismatch', reason: `EIP-712 domain field differs: ${dk}`, cid, ...pe };
+  // varsig#27 / bridge spec §2: domain chainId MUST equal the chain of the issuer did:pkh DID.
+  if (profileOf(env.header) === 'eip712-secp256k1') {
+    const chain = chainIdFromDid(p.iss);
+    if (chain !== null && chain !== ctx.expectedDomain.chainId) {
+      return { state: 'domain_mismatch', reason: `issuer DID chain ${chain} != expected domain chainId ${ctx.expectedDomain.chainId}`, cid, ...pe };
+    }
+  }
   const diff = Object.keys(expectedMsg).filter((k) => JSON.stringify(normalise(td.message[k])) !== JSON.stringify(normalise(expectedMsg[k])));
   const extra = Object.keys(td.message).filter((k) => !(k in expectedMsg));
   if (diff.length || extra.length) {

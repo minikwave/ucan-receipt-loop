@@ -60,6 +60,13 @@ Proposal period: 2027-02-01 → 2027-05-21 (16 weeks), one engineer, no subcontr
 
 ### 2.2 Typed-data schemas (draft)
 
+> **Superseded for the implemented schema.** Since `v0.2.0` (ChainAgnostic/varsig#27) the codec uses the
+ten-field `UcanDelegation` / `UcanInvocation` of `brodewa369/ucan-varsig-bridge@586bf8b` §3.1/§3.2:
+`sigPayloadHash` (= `keccak256(DAG-CBOR({h, "<tag>": payload}))`, v0.1.0 called it `payloadHash` of the payload
+alone), `nonce` as EIP-712 `bytes`, delegation `metaHash` (the readable `asset/network/maxAmountMinor/windowSeconds`
+projection is gone from the struct), invocation `prfHash` over the CID-link array (no `prf` array, no `cause`).
+See [SPEC.md §3](../SPEC.md#3-typed-data-schemas). This outline is kept as the draft-v0 record.
+
 `EIP712Domain(string name, string version, uint256 chainId, address verifyingContract)`
 
 Proposed domain defaults: `name = "UCAN"`, `version = "1"`, `chainId` = target chain, `verifyingContract` = a documented per-application scoped address (see gap G-01; the value is deliberately **not fixed** in this draft).

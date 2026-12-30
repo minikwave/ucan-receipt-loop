@@ -1,6 +1,6 @@
 {
   "vectorId": "VW-016",
-  "schemaVersion": "m1-webauthn-0.1.0",
+  "schemaVersion": "m1-webauthn-0.2.0",
   "synthetic": true,
   "category": "wrong-domain",
   "title": "typed data for chainId 314, verifier expects 314159",
@@ -8,7 +8,8 @@
   "specRefs": [
     "W3C WebAuthn Level 3 — §6.1 authenticator data, §5.8.1 CollectedClientData, §7.2 verifying an authentication assertion",
     "docs/SPEC-OUTLINE.md §2.4 (WebAuthn P-256 profile), §2.5 (states); gap G-07",
-    "EIP-712 — the challenge is the typed-data digest of the UcanDelegation"
+    "EIP-712 — the challenge is the typed-data digest of the UcanDelegation",
+    "ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b §3.1 UcanDelegation (ten fields) for v0.2.0; the passkey signs the same typed data with sigPayloadHash over the P-256 header"
   ],
   "context": {
     "expectedDomain": {
@@ -43,7 +44,7 @@
         ],
         "UcanDelegation": [
           {
-            "name": "payloadHash",
+            "name": "sigPayloadHash",
             "type": "bytes32"
           },
           {
@@ -63,24 +64,8 @@
             "type": "string"
           },
           {
-            "name": "policyHash",
-            "type": "bytes32"
-          },
-          {
-            "name": "asset",
-            "type": "string"
-          },
-          {
-            "name": "network",
-            "type": "string"
-          },
-          {
-            "name": "maxAmountMinor",
-            "type": "uint256"
-          },
-          {
-            "name": "windowSeconds",
-            "type": "uint64"
+            "name": "nonce",
+            "type": "bytes"
           },
           {
             "name": "nbf",
@@ -91,8 +76,12 @@
             "type": "uint64"
           },
           {
-            "name": "nonce",
-            "type": "string"
+            "name": "policyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "metaHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -104,28 +93,25 @@
         "verifyingContract": "0x0000000000000000000000000000000000000000"
       },
       "message": {
-        "payloadHash": "0x0719a572afa0ff113476d97424e64fe41a9c15eb5131a08c6ea8b57447f6222b",
+        "sigPayloadHash": "0x723ec2cda6f1acaaef6fba3d8f61e2ccd5d52324a9e6c535210ae647450447a0",
         "iss": "did:key:zDnaewdGB9aAvdNAGzFA4Df99n6m9wbF5DCEKWqvMKTXP4hnp",
         "aud": "did:example:agent",
         "sub": "did:key:zDnaewdGB9aAvdNAGzFA4Df99n6m9wbF5DCEKWqvMKTXP4hnp",
         "cmd": "/filecoin-pay/usdfc/spend",
-        "policyHash": "0x538fac2182aae6ded42b91d59717dc045ce6306a66f3f413a1c56502827396f3",
-        "asset": "USDFC",
-        "network": "filecoin-calibration",
-        "maxAmountMinor": "1000000000000000000",
-        "windowSeconds": 604800,
+        "nonce": "0x73796e7468657469632d776562617574686e2d6e6f6e63652d30303031",
         "nbf": 1798934400,
         "exp": 1799539200,
-        "nonce": "0x73796e7468657469632d776562617574686e2d6e6f6e63652d30303031"
+        "policyHash": "0x538fac2182aae6ded42b91d59717dc045ce6306a66f3f413a1c56502827396f3",
+        "metaHash": "0x4a9ab260c7f0ff18a6e77e8b686b29615e66852eb9d15c763bc276a8365cf999"
       }
     },
     "authenticatorData": "0xf34f7fb99d0c0e35e4dcd9e337700bbc66bbc64ead5e3f674968feac210344550500000001",
-    "clientDataJSON": "0x7b2274797065223a22776562617574686e2e676574222c226368616c6c656e6765223a223041786f414437393953727633675f4e7773724773744e63506a4454575f4e6b636a374858496439456c67222c226f726967696e223a2268747470733a2f2f77616c6c65742e6578616d706c65222c2263726f73734f726967696e223a66616c73657d",
-    "signature": "0x304402207b97c8430371fffa83645c247950f0c3680515914f6e34f300096ec3d6bca162022037d417d5bfd3b14ef8ffc8fd8543572509737c816f7055d22de30728cd62fef6",
+    "clientDataJSON": "0x7b2274797065223a22776562617574686e2e676574222c226368616c6c656e6765223a2243713848726242773635355575456646336837665f4c63616b3063506431784f6f6c397a44626979586955222c226f726967696e223a2268747470733a2f2f77616c6c65742e6578616d706c65222c2263726f73734f726967696e223a66616c73657d",
+    "signature": "0x304402200bf8c5231e020fd76926a394c1b246ae8db2b715df34d18d47c9a9be89055bc6022076e7fe848b59919f410db75ed090b3e4da4675004c4dd38e990d9e5b072b2fc8",
     "publicKey": "0x04cf7f0d574cb90721401dfc743a369924894aaa978e43a30f68fcc796ef6d2c19c7813870eb4da7573252af77dd2012e70688e9d401ea374d224bad3ea570b77b"
   },
   "expected": {
     "state": "domain_mismatch",
-    "digest": "0xd00c68003efdf52aefde0fcdc2cac6b2d35c3e30d35bf364723ec75c877d1258"
+    "digest": "0x0aaf07adb070eb9e54b847c5de1edffcb71a93470f775c4ea25f730db8b25e25"
   }
 }

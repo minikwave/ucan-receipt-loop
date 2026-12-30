@@ -11,7 +11,7 @@ import * as dagCbor from '@ipld/dag-cbor';
 import { CID } from 'multiformats/cid';
 import { keccak, toHex0x, fromHex, equalBytes } from './bytes.ts';
 import type { TypedData, TypedTypes } from './eip712.ts';
-import { VARSIG_EIP712_SECP256K1, MalformedError, domainRecord, type Domain } from './delegation.ts';
+import { VARSIG_EIP712_SECP256K1, MalformedError, domainRecord, sigPayloadHashOf, type Domain } from './delegation.ts';
 
 export const INVOCATION_TAG = 'ucan/inv@1.0.0';
 
@@ -29,6 +29,17 @@ export interface InvocationPayload {
   cause?: CID;
 }
 
+/**
+ * UcanInvocation — v0.2.0 schema, i.e. brodewa369/ucan-varsig-bridge@586bf8b `specs/eip712-varsig.md`
+ * §3.2 taken as canonical in ChainAgnostic/varsig#27 (comment 2026-12-29). Ten fields, in the order
+ * the EIP-712 type hash uses:
+ *   sigPayloadHash = keccak256(DAG-CBOR(SigPayload)) — SigPayload = { h, "ucan/inv@1.0.0": payload };
+ *   nonce is EIP-712 `bytes` (rendered 0x-hex);
+ *   argsHash = keccak256(DAG-CBOR(args));
+ *   prfHash = keccak256(DAG-CBOR(prf)) over the DAG-CBOR array of CID links, in payload order;
+ *   the optional `cause` (receipt CID) is NOT a field (provenance, not authority) — it stays
+ *   committed through sigPayloadHash, like `meta`.
+ */
 export const INVOCATION_TYPES: TypedTypes = {
   EIP712Domain: [
     { name: 'name', type: 'string' },
@@ -37,17 +48,16 @@ export const INVOCATION_TYPES: TypedTypes = {
     { name: 'verifyingContract', type: 'address' },
   ],
   UcanInvocation: [
-    { name: 'payloadHash', type: 'bytes32' }, // keccak256(DAG-CBOR(payload)) — commits to every field incl. meta
+    { name: 'sigPayloadHash', type: 'bytes32' }, // keccak256(DAG-CBOR(SigPayload)) — commits to h and every payload field incl. meta, prf, cause
     { name: 'iss', type: 'string' },
     { name: 'sub', type: 'string' },
     { name: 'aud', type: 'string' }, // "" = absent (executor is sub)
     { name: 'cmd', type: 'string' },
-    { name: 'argsHash', type: 'bytes32' }, // keccak256(DAG-CBOR(args)); args travel in the sidecar
-    { name: 'prf', type: 'string[]' }, // delegation CIDs (base32 CIDv1), root first, payload order
-    { name: 'nonce', type: 'string' }, // 0x-hex
+    { name: 'nonce', type: 'bytes' }, // 0x-hex
     { name: 'exp', type: 'uint64' }, // 0 = null
     { name: 'iat', type: 'uint64' }, // 0 = absent
-    { name: 'cause', type: 'string' }, // receipt CID or "" = absent
+    { name: 'argsHash', type: 'bytes32' }, // keccak256(DAG-CBOR(args)); args travel in the sidecar
+    { name: 'prfHash', type: 'bytes32' }, // keccak256(DAG-CBOR(prf)) over the CID links, payload order
   ],
 };
 
@@ -61,37 +71,41 @@ export function encodeInvocationPayload(p: InvocationPayload): Uint8Array {
   return dagCbor.encode(strip(p));
 }
 
-export function invocationToMessage(p: InvocationPayload): Record<string, string | number | string[]> {
+export function invocationToMessage(p: InvocationPayload, header: Uint8Array = VARSIG_EIP712_SECP256K1): Record<string, string | number> {
   return {
-    payloadHash: toHex0x(keccak(encodeInvocationPayload(p))),
+    sigPayloadHash: sigPayloadHashOf(header, INVOCATION_TAG, p),
     iss: p.iss,
     sub: p.sub,
     aud: p.aud ?? '',
     cmd: p.cmd,
-    argsHash: toHex0x(keccak(dagCbor.encode(p.args))),
-    prf: p.prf.map((c) => c.toString()),
     nonce: toHex0x(p.nonce),
     exp: p.exp ?? 0,
     iat: p.iat ?? 0,
-    cause: p.cause ? p.cause.toString() : '',
+    argsHash: toHex0x(keccak(dagCbor.encode(p.args))),
+    prfHash: toHex0x(keccak(dagCbor.encode(p.prf))),
   };
 }
 
-export function invocationTypedData(p: InvocationPayload, d: Domain): TypedData {
-  return { types: INVOCATION_TYPES, primaryType: 'UcanInvocation', domain: domainRecord(d), message: invocationToMessage(p) };
+export function invocationTypedData(p: InvocationPayload, d: Domain, header: Uint8Array = VARSIG_EIP712_SECP256K1): TypedData {
+  return { types: INVOCATION_TYPES, primaryType: 'UcanInvocation', domain: domainRecord(d), message: invocationToMessage(p, header) };
 }
 
 export interface InvocationSidecar {
   args: Record<string, unknown>;
+  /** prf CID links in payload order (not in the typed data; pinned by prfHash). */
+  prf: CID[];
   meta?: Record<string, unknown>;
+  /** Optional receipt CID; not in the typed data, pinned by sigPayloadHash. */
+  cause?: CID;
 }
 
 /**
- * EIP-712 message (+ sidecar {args, meta}) -> payload. Same lossy points as delegations: an explicit
- * `exp: 0` / `iat: 0` cannot be restored (0 means null/absent in typed data).
+ * EIP-712 message (+ sidecar {args, prf, meta?, cause?}) -> payload. Same lossy points as
+ * delegations: an explicit `exp: 0` / `iat: 0` cannot be restored (0 means null/absent in typed data).
  */
-export function messageToInvocation(m: Record<string, unknown>, side: InvocationSidecar): InvocationPayload {
-  if (toHex0x(keccak(dagCbor.encode(side.args))) !== m.argsHash) throw new Error('sidecar args do not match argsHash');
+export function messageToInvocation(m: Record<string, unknown>, side: InvocationSidecar, header: Uint8Array = VARSIG_EIP712_SECP256K1): InvocationPayload {
+  if (toHex0x(keccak(dagCbor.encode(side.args))) !== String(m.argsHash).toLowerCase()) throw new Error('sidecar args do not match argsHash');
+  if (toHex0x(keccak(dagCbor.encode(side.prf))) !== String(m.prfHash).toLowerCase()) throw new Error('sidecar prf does not match prfHash');
   const exp = Number(m.exp);
   const iat = Number(m.iat);
   const p: InvocationPayload = {
@@ -99,16 +113,16 @@ export function messageToInvocation(m: Record<string, unknown>, side: Invocation
     sub: String(m.sub),
     cmd: String(m.cmd),
     args: side.args,
-    prf: (m.prf as string[]).map((s) => CID.parse(s)),
+    prf: side.prf,
     nonce: fromHex(String(m.nonce)),
     exp: exp === 0 ? null : exp,
   };
   if (m.aud !== '') p.aud = String(m.aud);
   if (side.meta !== undefined) p.meta = side.meta;
   if (iat !== 0) p.iat = iat;
-  if (m.cause !== '') p.cause = CID.parse(String(m.cause));
-  if (toHex0x(keccak(encodeInvocationPayload(p))) !== m.payloadHash) {
-    throw new Error('rebuilt invocation does not match payloadHash (lossy field)');
+  if (side.cause !== undefined) p.cause = side.cause;
+  if (sigPayloadHashOf(header, INVOCATION_TAG, p) !== String(m.sigPayloadHash).toLowerCase()) {
+    throw new Error('rebuilt invocation does not match sigPayloadHash (lossy field)');
   }
   return p;
 }
@@ -176,11 +190,12 @@ function checkInvocationShape(p: Record<string, unknown>): void {
 export function invocationRoundTrip(envelope: Uint8Array, d: Domain, cidOf: (b: Uint8Array) => string): { sameCid: boolean; before: string; after: string; error?: string } {
   const before = cidOf(envelope);
   const env = decodeInvocationEnvelope(envelope);
-  const td = invocationTypedData(env.payload, d);
+  const td = invocationTypedData(env.payload, d, env.header);
   try {
-    const side: InvocationSidecar = { args: env.payload.args };
+    const side: InvocationSidecar = { args: env.payload.args, prf: env.payload.prf };
     if (env.payload.meta !== undefined) side.meta = env.payload.meta;
-    const rebuilt = messageToInvocation(td.message, side);
+    if (env.payload.cause !== undefined) side.cause = env.payload.cause;
+    const rebuilt = messageToInvocation(td.message, side, env.header);
     const after = cidOf(encodeInvocationEnvelope(env.signature, rebuilt, env.header));
     return { sameCid: before === after, before, after };
   } catch (e) {

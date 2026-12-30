@@ -49,6 +49,7 @@ const NOW = 1799150400; // 2027-01-05T12:00:00Z
 const REFS = [
   'ucan-wg/delegation@1.0.0 — payload iss, aud, sub, cmd, pol, nonce, meta, nbf, exp; tag ucan/dlg@1.0.0 (pinned ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816)',
   'EIP-712 — typed structured data hashing and signing',
+  'ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.1 (UcanDelegation, ten fields) taken as canonical for v0.2.0',
   'docs/SPEC-OUTLINE.md §2.2 (UcanDelegation), §2.3 (payload commitment), §2.5 (states)',
 ];
 
@@ -83,12 +84,14 @@ interface Spec {
   typedData?: TypedData;
   now?: number;
   expectedAudience?: string;
+  domain?: Domain;
   expected: EipVector['expected']['state'];
   recovered?: string;
   extraRefs?: string[];
 }
 
 function vector(s: Spec): EipVector {
+  const domain = s.domain ?? DOMAIN;
   const v: EipVector = {
     vectorId: s.id,
     schemaVersion: VECTOR_SCHEMA_VERSION,
@@ -97,7 +100,7 @@ function vector(s: Spec): EipVector {
     title: s.title,
     description: s.description,
     specRefs: [...REFS, ...(s.extraRefs ?? [])],
-    context: { now: s.now ?? NOW, expectedAudience: s.expectedAudience ?? AGENT, expectedDomain: DOMAIN },
+    context: { now: s.now ?? NOW, expectedAudience: s.expectedAudience ?? AGENT, expectedDomain: domain },
     input: { envelope: toHex0x(s.envelope) },
     expected: { state: s.expected },
   };
@@ -118,13 +121,13 @@ export function buildVectors(): EipVector[] {
   const env = encodeEnvelope(sig, base);
 
   out.push(vector({ id: 'VE-001', category: 'valid', title: 'Valid 7-day capped USDFC delegation (owner -> agent)',
-    description: 'Owner (did:pkh secp256k1) delegates /filecoin-pay/usdfc/spend to the agent with a 2 USDFC cap (meta.limits projection) for 7 days; signature over the EIP-712 digest recovers the issuer.',
+    description: 'Owner (did:pkh secp256k1) delegates /filecoin-pay/usdfc/spend to the agent with a 2 USDFC cap under meta.limits for 7 days; meta is committed by metaHash and the whole SigPayload (header + payload) by sigPayloadHash; the signature over the EIP-712 digest recovers the issuer.',
     envelope: env, typedData: td, expected: 'valid', recovered: addr(OWNER) }));
 
   const power: DelegationPayload = { iss: did(OWNER), aud: AGENT, sub: null, cmd: '/storage/read', pol: [], nonce: utf8ToBytes('synthetic-dlg-nonce-0002'), exp: EXP };
   const ps = signed(power, OWNER);
-  out.push(vector({ id: 'VE-002', category: 'valid', title: 'Valid Powerline delegation (sub = null, no nbf, no limits)',
-    description: 'sub null maps to "" in typed data, absent nbf to 0, absent limits to empty/zero projection; still verifies and round-trips.',
+  out.push(vector({ id: 'VE-002', category: 'valid', title: 'Valid Powerline delegation (sub = null, no nbf, no meta)',
+    description: 'sub null maps to "" in typed data, absent nbf to 0, absent meta to a zero metaHash; still verifies and round-trips.',
     envelope: encodeEnvelope(ps.sig, power), typedData: ps.td, expected: 'valid', recovered: addr(OWNER) }));
 
   const wrong = signed(base, MALLORY);
@@ -134,7 +137,7 @@ export function buildVectors(): EipVector[] {
 
   const tCmd = { ...base, cmd: '/filecoin-pay/usdfc/withdraw' };
   out.push(vector({ id: 'VE-004', category: 'tampered-field', title: 'Payload cmd tampered after signing (typed data unchanged)',
-    description: 'The envelope payload says /withdraw while the wallet signed /spend; recomputed payloadHash and cmd differ from the signed typed data.',
+    description: 'The envelope payload says /withdraw while the wallet signed /spend; the recomputed sigPayloadHash and cmd differ from the signed typed data.',
     envelope: encodeEnvelope(sig, tCmd), typedData: td, expected: 'payload_mismatch' }));
 
   const shownAud = { ...td, message: { ...td.message, aud: 'did:example:friendly-service' } };
@@ -144,7 +147,7 @@ export function buildVectors(): EipVector[] {
 
   const bigCap = { ...base, meta: { limits: { ...(base.meta!.limits as object), maxAmountMinor: '2000000000000000001' } } };
   out.push(vector({ id: 'VE-006', category: 'tampered-field', title: 'Cap raised by 1 minor unit in payload and typed data consistently',
-    description: 'Attacker rebuilds consistent typed data for a cap of 2 USDFC + 1 minor unit but reuses the original signature; digest changes so recovery yields a different address.',
+    description: 'Attacker rebuilds consistent typed data for meta with a cap of 2 USDFC + 1 minor unit (new metaHash and sigPayloadHash) but reuses the original signature; digest changes so recovery yields a different address.',
     envelope: encodeEnvelope(sig, bigCap), typedData: toTypedData(bigCap, DOMAIN), expected: 'signature_mismatch' }));
 
   out.push(vector({ id: 'VE-007', category: 'expired', title: 'Delegation used one hour after exp',
@@ -181,13 +184,23 @@ export function buildVectors(): EipVector[] {
 
   const tPol = { ...base, pol: [['==', '.asset', 'USDFC']] };
   out.push(vector({ id: 'VE-014', category: 'tampered-field', title: 'Policy predicate removed after signing',
-    description: 'The network predicate is dropped from pol; policyHash and payloadHash no longer match the signed typed data.',
+    description: 'The network predicate is dropped from pol; policyHash and sigPayloadHash no longer match the signed typed data.',
     envelope: encodeEnvelope(sig, tPol), typedData: td, expected: 'payload_mismatch', extraRefs: ['docs/SPEC-OUTLINE.md §7 G-02'] }));
 
   const eip191Header = concatBytes(Uint8Array.from([0x34, 0x01, 0xec, 0x01, 0xe7, 0x01, 0x1b]), Uint8Array.from([0x91, 0xc3, 0x03]));
   out.push(vector({ id: 'VE-015', category: 'malformed', title: 'Envelope declares a different varsig header (EIP-191)',
     description: 'Algorithm/encoding confusion: the header is not the EIP-712 secp256k1 profile this verifier accepts.',
     envelope: encodeEnvelope(sig, base, eip191Header), typedData: td, expected: 'malformed' }));
+
+  // varsig#27 / bridge spec §2 (confirmed 2026-12-29): the domain chainId MUST equal the chain of
+  // the issuer did:pkh DID. A verifier configured with chainId 314 for a did:pkh:eip155:314159 issuer
+  // is refused before signature recovery (the bridge calls this signer_mismatch; here domain_mismatch).
+  const wrongChainDomain = { ...DOMAIN, chainId: 314 };
+  const wrongChain = signed(base, OWNER, wrongChainDomain);
+  out.push(vector({ id: 'VE-016', category: 'domain', title: 'Expected domain chainId 314 does not match the issuer DID chain (eip155:314159)',
+    description: 'The verifier is configured with chainId 314 while iss is did:pkh:eip155:314159:<address>; a domain whose chainId differs from the issuer DID chain is refused.',
+    envelope: encodeEnvelope(wrongChain.sig, base), typedData: wrongChain.td, domain: wrongChainDomain, expected: 'domain_mismatch',
+    extraRefs: ['ChainAgnostic/varsig#27 — domain chainId MUST equal the did:pkh:eip155:<chainId> chain of iss'] }));
 
   return out;
 }

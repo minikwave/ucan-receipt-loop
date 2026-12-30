@@ -12,9 +12,10 @@ import { encodeEnvelope, envelopeCid, toTypedData, type DelegationPayload, type 
 import { encodeInvocationEnvelope, invocationTypedData, invocationRoundTrip, type InvocationPayload } from '../src/invocation.ts';
 import { signDigest, addressFromPublicKey, didForAddress } from '../src/verify.ts';
 import type { InvocationState } from '../src/verify-invocation.ts';
+import { INVOCATION_VECTOR_SCHEMA_VERSION as INVOCATION_SCHEMA_VERSION } from '../src/vector.ts';
 import { DOMAIN, CHAIN_ID, syntheticKey } from './gen-vectors.ts';
 
-export const INVOCATION_SCHEMA_VERSION = 'm1-invocation-0.1.0';
+export { INVOCATION_SCHEMA_VERSION };
 
 export interface InvocationVector {
   vectorId: string; // VN-NNN
@@ -46,6 +47,7 @@ const REFS = [
   'ucan-wg/invocation@0f4c11325af6aca298b565cc19e90009d10e0197 (v1.0.0) — payload iss, sub, aud?, cmd, args, prf, meta?, nonce, exp, iat?, cause?; tag ucan/inv@1.0.0; §Proofs / §Proof Chains',
   'ucan-wg/delegation@1cb32dbc9d4d15a23bf9844a02515d760b81e816 (v1.0.0) — chain alignment (aud of each proof = iss of next), time bounds',
   'EIP-712 — typed structured data hashing and signing',
+  'ChainAgnostic/varsig#27 — brodewa369/ucan-varsig-bridge@586bf8b specs/eip712-varsig.md §3.2 (UcanInvocation, ten fields; cause stays out) taken as canonical for v0.2.0',
   'SPEC.md §3 (UcanInvocation typed data), §5 (verifier status order)',
 ];
 
@@ -105,7 +107,7 @@ export function buildInvocationVectors(): InvocationVector[] {
     payload: inv(did(AGENT), [d1.cid]), signer: AGENT, proofs: [d1], expected: 'valid' }));
 
   out.push(vector({ id: 'VN-002', category: 'valid', title: '2-hop chain with attenuated cmd, meta, iat and cause',
-    description: 'owner -> agent (/filecoin-pay) -> subagent (/filecoin-pay/usdfc/spend); subagent invokes. Exercises optional fields meta, iat, cause and command attenuation by segment prefix.',
+    description: 'owner -> agent (/filecoin-pay) -> subagent (/filecoin-pay/usdfc/spend); subagent invokes. Exercises iat (displayed), meta and cause (committed only through sigPayloadHash) and command attenuation by segment prefix.',
     payload: inv(did(SUBAGENT), [d1wide.cid, d2.cid], { meta: { job: 'synthetic-job-42' }, iat: NOW - 5, cause: CID.parse(fakeCause), nonce: utf8ToBytes('synthetic-inv-nonce-0002') }),
     signer: SUBAGENT, proofs: [d1wide, d2], expected: 'valid' }));
 

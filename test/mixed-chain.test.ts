@@ -43,7 +43,8 @@ const header = (s: Signer) => (s.kind === 'k1' ? VARSIG_EIP712_SECP256K1 : VARSI
 
 function dlg(by: Signer, aud: string, sub: string, over: Partial<DelegationPayload> = {}, signWith: Signer = by) {
   const p: DelegationPayload = { iss: didOf(by), aud, sub, cmd: '/filecoin-pay/usdfc', pol: [['==', '.asset', 'USDFC']], nonce: utf8ToBytes(`dlg-${didOf(by)}-${aud}`), exp: EXP, ...over };
-  const bytes = encodeEnvelope(sign(signWith, digest(toTypedData(p, DOMAIN))), p, header(signWith));
+  // sigPayloadHash covers the envelope's varsig header h, so the typed data is built with the header of the key that signs.
+  const bytes = encodeEnvelope(sign(signWith, digest(toTypedData(p, DOMAIN, header(signWith)))), p, header(signWith));
   return { bytes, cid: envelopeCid(bytes), p };
 }
 function invEnv(by: Signer, sub: string, prf: string[], over: Partial<InvocationPayload> = {}, hdr?: Uint8Array) {
@@ -51,7 +52,7 @@ function invEnv(by: Signer, sub: string, prf: string[], over: Partial<Invocation
     iss: didOf(by), sub, aud: EXECUTOR, cmd: '/filecoin-pay/usdfc/spend', args: { asset: 'USDFC', amountMinor: '1500000000000000000' },
     prf: prf.map((c) => CID.parse(c)), nonce: utf8ToBytes('mixed-inv-nonce-0001'), exp: NOW + 300, ...over,
   };
-  return encodeInvocationEnvelope(sign(by, digest(invocationTypedData(p, DOMAIN))), p, hdr ?? header(by));
+  return encodeInvocationEnvelope(sign(by, digest(invocationTypedData(p, DOMAIN, header(by)))), p, hdr ?? header(by));
 }
 const ctx = { now: NOW, expectedDomain: DOMAIN, expectedExecutor: EXECUTOR, webauthn: RP };
 const proofs = (...ds: { bytes: Uint8Array; cid: string }[]) => new Map(ds.map((d) => [d.cid, d.bytes]));
@@ -121,7 +122,7 @@ test('did:key mismatch: delegation iss = passkey A but signed by passkey B → p
 test('did:key mismatch on the invoker: iss = passkey A, assertion by passkey B → signature_mismatch', () => {
   const root = dlg(k1(K1_OWNER), dkey(PK_AGENT), pkh(K1_OWNER));
   const p: InvocationPayload = { iss: dkey(PK_AGENT), sub: pkh(K1_OWNER), aud: EXECUTOR, cmd: '/filecoin-pay/usdfc/spend', args: { asset: 'USDFC' }, prf: [CID.parse(root.cid)], nonce: utf8ToBytes('n'), exp: NOW + 300 };
-  const env = encodeInvocationEnvelope(signWebAuthnDigest(digest(invocationTypedData(p, DOMAIN)), PK_OTHER, RP), p, VARSIG_WEBAUTHN_P256);
+  const env = encodeInvocationEnvelope(signWebAuthnDigest(digest(invocationTypedData(p, DOMAIN, VARSIG_WEBAUTHN_P256)), PK_OTHER, RP), p, VARSIG_WEBAUTHN_P256);
   assert.equal(verifyInvocation({ envelope: env, proofs: proofs(root) }, ctx).state, 'signature_mismatch');
 });
 
@@ -133,7 +134,7 @@ test('wrong header: P-256 assertion under the secp256k1 header / did:pkh under t
   // secp256k1 signer under the P-256 header
   const d1 = dlg(k1(K1_OWNER), dkey(PK_AGENT), pkh(K1_OWNER));
   const p = { ...d1.p };
-  const bad = encodeEnvelope(signDigest(digest(toTypedData(p, DOMAIN)), K1_OWNER), p, VARSIG_WEBAUTHN_P256);
+  const bad = encodeEnvelope(signDigest(digest(toTypedData(p, DOMAIN, VARSIG_WEBAUTHN_P256)), K1_OWNER), p, VARSIG_WEBAUTHN_P256);
   assert.equal(verify({ envelope: bad }, { now: NOW, expectedDomain: DOMAIN, webauthn: RP }).state, 'malformed');
   // unknown (Ed25519-style) header
   const unk = encodeEnvelope(signDigest(digest(toTypedData(p, DOMAIN)), K1_OWNER), p, Uint8Array.from([0x34, 0x01, 0xed, 0x01, 0xed, 0x01, 0x13, 0x71]));
@@ -150,7 +151,7 @@ test('P-256 signer without a WebAuthn verify context → domain_mismatch; wrong 
 test('P-256 envelope: high-S twin, challenge for another payload, UP cleared, tampered payload', () => {
   const by = pk(PK_OWNER);
   const p: DelegationPayload = { iss: didOf(by), aud: pkh(K1_AGENT), sub: didOf(by), cmd: '/x', pol: [], nonce: utf8ToBytes('t'), exp: EXP };
-  const d = digest(toTypedData(p, DOMAIN));
+  const d = digest(toTypedData(p, DOMAIN, VARSIG_WEBAUTHN_P256));
   const c = { now: NOW, expectedDomain: DOMAIN, webauthn: RP };
   // high-S: rebuild the signature blob with s' = n - s
   const a = signAssertion({ secretKey: PK_OWNER, digest: d, ...RP });
