@@ -99,8 +99,10 @@ for (const [name, make] of makers) {
     assert.equal(s.consumeNonce('did:b', nonce, 100, 0), true);
     assert.equal(s.consumeNonce('did:a', nonce, 100, 0), false);
     assert.equal(s.consumeNonce('did:c', nonce, null, 0), true);
+    // exp is inclusive (v0.2.1): a nonce at now == exp can still be replayed, so purge waits until now > exp
     assert.equal(s.purgeExpired(99), 0);
-    assert.equal(s.purgeExpired(100), 2);
+    assert.equal(s.purgeExpired(100), 0);
+    assert.equal(s.purgeExpired(101), 2);
     assert.equal(s.consumeNonce('did:c', nonce, null, 0), false, 'exp = null is never purged');
     s.close?.();
   });

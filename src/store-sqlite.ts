@@ -28,7 +28,8 @@ export class SqliteReplayStore implements ReplayStore {
     return Number(r.changes) === 1;
   }
   purgeExpired(now: number): number {
-    return Number(this.db.prepare('DELETE FROM nonces WHERE exp IS NOT NULL AND exp <= ?').run(now).changes);
+    // exp is inclusive (v0.2.1): purge only once now > exp, while the invocation can no longer verify.
+    return Number(this.db.prepare('DELETE FROM nonces WHERE exp IS NOT NULL AND exp < ?').run(now).changes);
   }
   close(): void {
     this.db.close();

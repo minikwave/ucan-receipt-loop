@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-004",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "missing-proof",
   "title": "prf CID not present in the supplied proof store",

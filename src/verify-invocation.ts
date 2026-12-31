@@ -147,7 +147,8 @@ export function verifyInvocation(input: InvocationVerifyInput, ctx: InvocationVe
     ...(sc.recoveredAddress ? { recoveredAddress: sc.recoveredAddress } : {}),
     display: { invoker: p.iss, subject: p.sub, executor, command: p.cmd, expiry: p.exp, proofs: p.prf.length },
   };
-  if (p.exp !== null && ctx.now >= p.exp) return { state: 'expired', reason: `invocation: now ${ctx.now} >= exp ${p.exp}`, ...base };
+  // Time bounds (G-11, resolved in v0.2.1): exp is INCLUSIVE — valid while now <= exp; now > exp is expired.
+  if (p.exp !== null && ctx.now > p.exp) return { state: 'expired', reason: `invocation: now ${ctx.now} > exp ${p.exp}`, ...base };
   if (ctx.expectedExecutor !== undefined && executor !== ctx.expectedExecutor) {
     return { state: 'audience_mismatch', reason: `executor ${executor} != expected ${ctx.expectedExecutor}`, ...base };
   }

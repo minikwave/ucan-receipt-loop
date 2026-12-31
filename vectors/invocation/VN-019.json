@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-019",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "policy",
   "title": "Spend limit exceeded by 1 minor unit",

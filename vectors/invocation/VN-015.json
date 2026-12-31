@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-015",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "tampered-field",
   "title": "Typed data shown to the signer commits to different args",

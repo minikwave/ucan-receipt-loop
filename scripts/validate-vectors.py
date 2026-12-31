@@ -303,19 +303,19 @@ def semantic_checks(doc: dict) -> list[tuple[str, bool, str]]:
     add("invocation-proofs", prf[0] == cids[-1] and sorted(prf) == sorted(cids),
         f"prf={prf}")
 
-    # 8. time window against context.now
+    # 8. time window against context.now — exp is inclusive (nbf <= now <= exp; G-11 resolved in v0.2.1)
     now = ts(ctx["now"])
     in_window = all(
-        (d["nbf"] is None or now >= d["nbf"]) and (d["exp"] is None or now < d["exp"])
+        (d["nbf"] is None or now >= d["nbf"]) and (d["exp"] is None or now <= d["exp"])
         for d in chain
     )
     if expected["ruleId"] == "EXPIRED":
-        any_expired = any(d["exp"] is not None and now >= d["exp"] for d in chain)
+        any_expired = any(d["exp"] is not None and now > d["exp"] for d in chain)
         time_ok = (not in_window) and any_expired
         detail = f"now={now} exp={[d['exp'] for d in chain]}"
     elif expected["decision"] == "VALID":
         time_ok = in_window
-        detail = f"now={now} in [nbf, exp)"
+        detail = f"now={now} in [nbf, exp]"
     else:
         time_ok = True
         detail = "time window not the failing rule"

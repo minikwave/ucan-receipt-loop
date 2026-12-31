@@ -1,6 +1,6 @@
 {
   "vectorId": "VE-015",
-  "schemaVersion": "m1-eip712-0.2.0",
+  "schemaVersion": "m1-eip712-0.2.1",
   "synthetic": true,
   "category": "malformed",
   "title": "Envelope declares a different varsig header (EIP-191)",

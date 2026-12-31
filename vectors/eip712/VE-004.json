@@ -1,6 +1,6 @@
 {
   "vectorId": "VE-004",
-  "schemaVersion": "m1-eip712-0.2.0",
+  "schemaVersion": "m1-eip712-0.2.1",
   "synthetic": true,
   "category": "tampered-field",
   "title": "Payload cmd tampered after signing (typed data unchanged)",

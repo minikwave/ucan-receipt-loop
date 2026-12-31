@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-009",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "cmd-not-covered",
   "title": "String-prefix trick: /spend does not cover /spendall",

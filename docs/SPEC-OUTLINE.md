@@ -165,7 +165,7 @@ Receipt {
 1. `ran` MUST equal the CID of the invocation being receipted; the verifier recomputes it from the invocation bytes.
 2. `prf` (and `meta.evidence.chain`) MUST reconstruct a delegation chain from the trusted root (wallet owner) to the executor/invoker; each link MUST verify (signature, attenuation, expiry, audience, domain).
 3. `iss` is the executor unless `prf` proves a delegation from the executor to `iss`.
-4. Issuance time MUST fall inside the invocation window and the delegation validity window `[nbf, exp)`.
+4. Issuance time MUST fall inside the invocation window and the delegation validity window `nbf <= now <= exp` (closed interval; `exp` inclusive, G-11 resolved in v0.2.1).
 5. Replay: one invocation → one receipt; a duplicate receipt for the same `ran` is flagged, not silently accepted.
 6. Errors: every refusal names one rule id from the register in §3.5 and records `meta.evidence.outcome = "refused"`.
 
@@ -440,7 +440,7 @@ Observed while reading the public drafts on 2026-12-24. Each becomes an upstream
 | G-08 | CID links inside typed data (string CID vs multihash bytes32) and ordering of `prf` | EIP-712 profile / delegation | carry CIDs as strings in the order they appear in the payload; round-trip CID invariant is a test |
 | G-09 | How implementers compare two `pol` trees to decide "attenuated" (widening check) is unspecified | delegation Policy | a normative comparison subset or explicit statement that semantic policy inclusion is not decidable in general and is left to the executor |
 | G-10 | Invocation `auth.scope` is signed separately from `run`; how typed data covers both | invocation v0.1.1 §4–5 | `payloadHash` commits the whole invocation payload including `auth.scope`; scalars mirror `run` |
-| G-11 | Expiry boundary semantics (`exp == now`) and clock skew tolerance are not stated | delegation exp / invocation window | state whether `exp` is exclusive and how much skew verifiers may accept; vectors V-C pin it |
+| G-11 | Expiry boundary semantics (`exp == now`) and clock skew tolerance are not stated | delegation exp / invocation window | **resolved in v0.2.1**: `nbf <= now <= exp` is valid (`now > exp` expired, `now < nbf` not_yet_valid; the delegation 1.0.0 Time Bounds pseudocode rejects only `now > exp`); boundary vectors VE-008/VE-009/VE-017/VE-018, VN-033…VN-036; clock skew stays verifier policy (UCAN spec's ±60 s is a SHOULD) |
 | G-12 | Replay identity: `Task.nnc` is OPTIONAL and receipts carry no nonce; what makes "one invocation → one receipt"? | invocation v0.1.1 | use the invocation CID as the unique identity, require `nnc` in the reference flow, define duplicate handling |
 | G-13 | Receipt `prf` is omitted when `iss == executor`, which also removes the delegation chain from the receipt | invocation v0.1.1 §8 | evidence-binding profile requires `meta.evidence.chain` so the chain survives even when `prf` is empty |
 

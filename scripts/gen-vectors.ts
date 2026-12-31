@@ -153,9 +153,10 @@ export function buildVectors(): EipVector[] {
   out.push(vector({ id: 'VE-007', category: 'expired', title: 'Delegation used one hour after exp',
     description: 'Signature valid; now = exp + 3600.', envelope: env, typedData: td, now: EXP + 3600, expected: 'expired', recovered: addr(OWNER) }));
 
-  out.push(vector({ id: 'VE-008', category: 'expired', title: 'Boundary: now == exp',
-    description: 'exp is treated as exclusive (valid on [nbf, exp)); this reading is flagged as gap G-11.',
-    envelope: env, typedData: td, now: EXP, expected: 'expired', recovered: addr(OWNER), extraRefs: ['docs/SPEC-OUTLINE.md §7 G-11'] }));
+  const BOUNDARY_REF = 'ChainAgnostic/varsig#27 — comment 8247022436: validity rule nbf <= now <= exp (now > exp expired); follows ucan-wg/delegation@1.0.0 Time Bounds pseudocode (rejects only when now > exp)';
+  out.push(vector({ id: 'VE-008', category: 'valid', title: 'Boundary: now == exp is valid (exp is inclusive)',
+    description: 'Validity window nbf <= now <= exp: follows the ucan-wg/delegation@1.0.0 Time Bounds pseudocode, which rejects only when now > exp. At now == exp the delegation is still valid (G-11 resolved in v0.2.1).',
+    envelope: env, typedData: td, now: EXP, expected: 'valid', recovered: addr(OWNER), extraRefs: ['docs/SPEC-OUTLINE.md §7 G-11', BOUNDARY_REF] }));
 
   out.push(vector({ id: 'VE-009', category: 'not-yet-valid', title: 'Used one second before nbf',
     description: 'Signature valid; now = nbf - 1.', envelope: env, typedData: td, now: NBF - 1, expected: 'not_yet_valid', recovered: addr(OWNER) }));
@@ -201,6 +202,16 @@ export function buildVectors(): EipVector[] {
     description: 'The verifier is configured with chainId 314 while iss is did:pkh:eip155:314159:<address>; a domain whose chainId differs from the issuer DID chain is refused.',
     envelope: encodeEnvelope(wrongChain.sig, base), typedData: wrongChain.td, domain: wrongChainDomain, expected: 'domain_mismatch',
     extraRefs: ['ChainAgnostic/varsig#27 — domain chainId MUST equal the did:pkh:eip155:<chainId> chain of iss'] }));
+
+  // Time-bound boundary vectors (v0.2.1): nbf <= now <= exp is valid, now > exp is expired, now < nbf is
+  // not_yet_valid. VE-009 (now == nbf - 1), VE-018 (now == nbf), VE-008 (now == exp), VE-017 (now == exp + 1).
+  out.push(vector({ id: 'VE-017', category: 'expired', title: 'Boundary: one second after exp (now == exp + 1)',
+    description: 'exp is inclusive, so the first expired instant is exp + 1: now = exp + 1 -> expired.',
+    envelope: env, typedData: td, now: EXP + 1, expected: 'expired', recovered: addr(OWNER), extraRefs: [BOUNDARY_REF] }));
+
+  out.push(vector({ id: 'VE-018', category: 'valid', title: 'Boundary: now == nbf is valid',
+    description: 'The validity window is closed at both ends (nbf <= now <= exp): at now == nbf the delegation is valid.',
+    envelope: env, typedData: td, now: NBF, expected: 'valid', recovered: addr(OWNER), extraRefs: [BOUNDARY_REF] }));
 
   return out;
 }

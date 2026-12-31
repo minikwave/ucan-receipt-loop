@@ -5,8 +5,9 @@
 //   replay      keyed by (iss, nonce): an invocation (iss, nonce) pair is single-use. The verifier consumes
 //               the pair only when every other check has passed, so a rejected invocation never burns a nonce;
 //               a second valid presentation → `replayed`.
-// `exp` is kept so expired pairs can be purged: once now >= exp the invocation is `expired` anyway, so
-// forgetting its nonce cannot re-open a replay. A pair with exp = null is kept forever.
+// `exp` is kept so expired pairs can be purged: once now > exp the invocation is `expired` anyway (exp is
+// inclusive — an invocation at now == exp is still valid, v0.2.1), so forgetting its nonce cannot re-open
+// a replay. A pair with exp = null is kept forever.
 import { toHex0x } from './bytes.ts';
 
 export interface ReplayStore {
@@ -14,7 +15,7 @@ export interface ReplayStore {
   revoke(delegationCid: string, at?: number): void;
   /** Atomically records (iss, nonce). true = first use (recorded now); false = seen before (replay). */
   consumeNonce(iss: string, nonce: Uint8Array, exp: number | null, now: number): boolean;
-  /** Drops nonce records whose exp <= now. Returns how many were removed. */
+  /** Drops nonce records whose exp < now (an invocation at now == exp is still valid). Returns how many were removed. */
   purgeExpired(now: number): number;
 }
 
@@ -37,7 +38,7 @@ export class MemoryReplayStore implements ReplayStore {
   }
   purgeExpired(now: number): number {
     let n = 0;
-    for (const [k, exp] of this.#nonces) if (exp !== null && exp <= now) (this.#nonces.delete(k), n++);
+    for (const [k, exp] of this.#nonces) if (exp !== null && exp < now) (this.#nonces.delete(k), n++);
     return n;
   }
 }

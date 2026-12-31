@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-030",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "policy",
   "title": "Nested selector through a missing key fails (no optional)",

@@ -212,8 +212,10 @@ export function verify(input: VerifyInput, ctx: VerifyContext): VerifyResult {
   if (sc.issuerAddress) base.issuerAddress = sc.issuerAddress;
   if (sc.recoveredAddress) base.recoveredAddress = sc.recoveredAddress;
 
-  // Time bounds: valid on [nbf, exp). exp is treated as EXCLUSIVE (our reading; gap G-11).
-  if (p.exp !== null && ctx.now >= p.exp) return { state: 'expired', reason: `now ${ctx.now} >= exp ${p.exp}`, ...base };
+  // Time bounds (G-11, resolved in v0.2.1 — varsig#27 comment 8247022436): valid while nbf <= now <= exp.
+  // `exp` is INCLUSIVE, following the ucan-wg/delegation@1.0.0 Time Bounds pseudocode, which rejects only
+  // when now > exp (`now > exp` -> expired, `now < nbf` -> not_yet_valid).
+  if (p.exp !== null && ctx.now > p.exp) return { state: 'expired', reason: `now ${ctx.now} > exp ${p.exp}`, ...base };
   if (p.nbf !== undefined && ctx.now < p.nbf) return { state: 'not_yet_valid', reason: `now ${ctx.now} < nbf ${p.nbf}`, ...base };
   if (ctx.expectedAudience !== undefined && p.aud !== ctx.expectedAudience) {
     return { state: 'audience_mismatch', reason: `aud ${p.aud} != expected ${ctx.expectedAudience}`, ...base };
