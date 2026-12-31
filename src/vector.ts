@@ -4,7 +4,7 @@ import { STATES, type State, type VerifyContext, type VerifyInput } from './veri
 import type { TypedData } from './eip712.ts';
 import type { InvocationVerifyInput, InvocationVerifyContext } from './verify-invocation.ts';
 
-export const VECTOR_SCHEMA_VERSION = 'm1-eip712-0.2.0';
+export const VECTOR_SCHEMA_VERSION = 'm1-eip712-0.2.1';
 
 export interface EipVector {
   vectorId: string;
@@ -52,7 +52,7 @@ export function vectorToInputs(v: EipVector): { input: VerifyInput; ctx: VerifyC
 }
 
 // ---- invocation vectors (vectors/invocation/VN-*.json) ------------------------------------------
-export const INVOCATION_VECTOR_SCHEMA_VERSION = 'm1-invocation-0.2.0';
+export const INVOCATION_VECTOR_SCHEMA_VERSION = 'm1-invocation-0.2.1';
 
 export interface InvocationVectorFile {
   vectorId?: string;

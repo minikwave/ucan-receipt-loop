@@ -1,4 +1,4 @@
-# `ucan-varsig-eip712` profile — SPEC (M1 draft, v0.2.0 schema)
+# `ucan-varsig-eip712` profile — SPEC (M1 draft, v0.2.1 schema)
 
 > Status: **draft, M1** (`v0.1.0` tag 2026-12-29; `v0.2.0` adopts the ten-field typed-data schemas of
 > [ChainAgnostic/varsig#27](https://github.com/ChainAgnostic/varsig/issues/27) — brodewa369/ucan-varsig-bridge@586bf8b
@@ -182,7 +182,7 @@ Segment layout per [ChainAgnostic/varsig @ `bd561db`](https://github.com/ChainAg
 ## 6. Verifier status order (first failure wins)
 
 **Delegation** (`verify`): `malformed → domain_mismatch (domain fields; for the EIP-712 profile also the expected
-chainId vs the issuer DID chain) → payload_mismatch → signature_mismatch → expired / not_yet_valid → audience_mismatch → revoked (when a store is given) → valid`. Validity window is `[nbf, exp)` — `exp` exclusive (G-11).
+chainId vs the issuer DID chain) → payload_mismatch → signature_mismatch → expired / not_yet_valid → audience_mismatch → revoked (when a store is given) → valid`. Validity window is `nbf <= now <= exp` — `exp` **inclusive** (G-11 resolved in v0.2.1): `now > exp` → `expired`, `now < nbf` → `not_yet_valid`.
 
 **WebAuthn** (`verifyWebAuthnTypedData`): `malformed → domain_mismatch (domain, type, origin, crossOrigin,
 rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad signature) → valid`.
@@ -194,11 +194,11 @@ rpId) → payload_mismatch (challenge) → signature_mismatch (UP, high-S, bad s
 2. `domain_mismatch`
 3. `payload_mismatch` — presented typed data ≠ values recomputed from the payload
 4. `signature_mismatch` — recovered signer ≠ `iss`
-5. `expired` — invocation `exp` (exclusive)
+5. `expired` — invocation `exp` (inclusive: `now > exp`; invocation 1.0.0 has no `nbf`)
 6. `audience_mismatch` — executor (`aud ?? sub`) ≠ expected executor
 7. `proof_missing` — `prf` empty while `iss ≠ sub`, or a `prf` CID absent from the proof map
 8. `proof_invalid` — proof bytes do not hash to the CID, or the delegation does not verify
-9. `proof_expired` — a delegation is expired at `now`
+9. `proof_expired` — a delegation is expired at `now` (`now > exp`; at `now == exp` it is still valid)
 9a. `revoked` — a `prf` CID is revoked in `ctx.store` (§6.2)
 10. `chain_broken` — a delegation `sub` ∉ {`null`, invocation `sub`}; `prf[0].iss ≠ sub`;
     `prf[i].aud ≠ prf[i+1].iss`; last `aud ≠` invoker
@@ -252,7 +252,7 @@ SIGKILL'd writer).
   verifies (`revoked`, with `proofIndex`); `verify()` on a single delegation also returns `revoked`.
 - Replay: an invocation's `(iss, nonce)` is single-use. The pair is consumed **only after every other check
   passed**, so a rejected invocation never burns a nonce; the second valid presentation is `replayed`.
-- `purgeExpired(now)` drops pairs with `exp ≤ now` (those invocations are `expired` anyway); `exp: null`
+- `purgeExpired(now)` drops pairs with `exp < now` (once `now > exp` the invocation is `expired` anyway; at `now == exp` it is still valid, so its nonce must stay); `exp: null`
   pairs are kept forever.
 - No store in the context = stateless verification (no `revoked` / `replayed`).
 
@@ -274,6 +274,7 @@ reading this profile implements, and the vector that pins it. Wallet-facing cons
 | Id | Gap | Current choice |
 |---|---|---|
 | G-01 | No agreed `verifyingContract` for an off-chain UCAN domain | zero address placeholder; `chainId` separates networks |
+| G-11 | Expiry boundary semantics (`exp == now`) and clock skew tolerance are not stated in the UCAN specs | **resolved in v0.2.1**: `nbf <= now <= exp` valid (`exp` inclusive, per the delegation 1.0.0 Time Bounds pseudocode that rejects only `now > exp`); `now > exp` expired, `now < nbf` not_yet_valid; boundary vectors VE-008/VE-009/VE-017/VE-018 and VN-033…VN-036; clock skew is a verifier policy (not a rule) |
 | G-14 | Outline put `prf` on `UcanDelegation`, but delegation 1.0.0 has no `prf` | **resolved here**: removed from `UcanDelegation`; `prf` lives on `UcanInvocation` only (vectors regenerated) |
 | G-15 | No registered varsig/multicodec code for "EIP-712 payload encoding" | `0xe712` placeholder, header pinned by the verifier |
 | G-16 | `payloadHash` commits to the payload but not to the varsig header `h` | **resolved in v0.2.0**: `sigPayloadHash = keccak256(DAG-CBOR({h, "<tag>": payload}))` as the first field (varsig#28; bridge §3.1/§3.2) |
@@ -300,4 +301,9 @@ CID-link array, `cause` out of `UcanInvocation`, domain `chainId` = the issuer D
 canonical target, and the bridge recorded it in its §7 (commit `586bf8b`). **v0.2.0** adopts that schema (this
 section and §3) and ships the two-way interop check: the bridge's eight published vectors verify here
 (`test/bridge-interop.test.ts`, vendored in `vectors/interop-bridge/`), and this repo's valid EIP-712 vectors
-(14: 2 delegation, 9 invocation, 3 ethers-interop) verify under the bridge verifier at `586bf8b`.
+(14: 2 delegation, 9 invocation, 3 ethers-interop, as of the v0.2.0 vectors) verify under the bridge verifier at `586bf8b`.
+
+**v0.2.1 (2026-12-31).** Resolves G-11 ([varsig#27 comment 8247022436](https://github.com/ChainAgnostic/varsig/issues/27#issuecomment-8247022436)):
+the validity window is `nbf <= now <= exp` (`exp` inclusive) for delegations and invocations alike, and the
+replay store purges a nonce only once `exp < now`. Vector schema versions `m1-eip712-0.2.1` / `m1-invocation-0.2.1`
+(WebAuthn unchanged at `m1-webauthn-0.2.0`).

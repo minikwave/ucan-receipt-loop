@@ -1,6 +1,6 @@
 {
   "vectorId": "VI-002",
-  "schemaVersion": "m1-eip712-0.2.0",
+  "schemaVersion": "m1-eip712-0.2.1",
   "synthetic": true,
   "category": "interop-real-signer",
   "title": "ethers v6 signTypedData: Powerline delegation, no limits (account 1)",

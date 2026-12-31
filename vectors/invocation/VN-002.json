@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-002",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "valid",
   "title": "2-hop chain with attenuated cmd, meta, iat and cause",

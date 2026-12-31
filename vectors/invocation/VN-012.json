@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-012",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "expired",
   "title": "Invocation used after its own exp",

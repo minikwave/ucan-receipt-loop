@@ -69,7 +69,7 @@ interface Spec {
   id: string; category: string; title: string; description: string;
   payload: InvocationPayload; signer: Uint8Array; proofs: { bytes: Uint8Array; cid: string }[];
   expected: InvocationState; now?: number; executor?: string; proofIndex?: number; typedData?: TypedData;
-  proofOverride?: Record<string, string>;
+  proofOverride?: Record<string, string>; extraRefs?: string[];
 }
 
 function vector(s: Spec): InvocationVector {
@@ -79,7 +79,7 @@ function vector(s: Spec): InvocationVector {
   const proofs: Record<string, string> = s.proofOverride ?? Object.fromEntries(s.proofs.map((p) => [p.cid, toHex0x(p.bytes)]));
   const v: InvocationVector = {
     vectorId: s.id, schemaVersion: INVOCATION_SCHEMA_VERSION, synthetic: true, category: s.category, title: s.title,
-    description: s.description, specRefs: REFS,
+    description: s.description, specRefs: [...REFS, ...(s.extraRefs ?? [])],
     context: { now: s.now ?? NOW, expectedDomain: DOMAIN, expectedExecutor: s.executor ?? EXECUTOR },
     input: { envelope: toHex0x(env), typedData: s.typedData ?? td, proofs },
     expected: { state: s.expected, cid: envelopeCid(env) },
@@ -247,6 +247,24 @@ export function buildInvocationVectors(): InvocationVector[] {
   out.push(polVector({ id: 'VN-032', category: 'policy', title: 'Delegation carries a malformed policy (unknown operator)',
     description: 'pol [["~=",".asset","USDFC"]] is not a UCAN policy statement -> policy_invalid (a property of the delegation, not of the args).',
     payload: pinv({ asset: 'USDFC' }, [dBad.cid]), signer: AGENT, proofs: [dBad], expected: 'policy_invalid', proofIndex: 0 }));
+
+  // ---- time-bound boundary vectors (v0.2.1; G-11 resolved): nbf <= now <= exp is valid, now > exp expired ----
+  // Invocation 1.0.0 has no nbf, so the exp edge is tested on the invocation and on a proof delegation.
+  const BOUNDARY_REF = 'ChainAgnostic/varsig#27 — comment 8247022436: validity rule nbf <= now <= exp (now > exp expired)';
+  out.push(vector({ id: 'VN-033', category: 'valid', title: 'Boundary: invocation at now == exp is valid (exp is inclusive)',
+    description: 'exp is inclusive: at now == exp the invocation signature, proof chain and policy all pass -> valid.',
+    payload: inv(did(AGENT), [d1.cid]), signer: AGENT, proofs: [d1], now: INV_EXP, expected: 'valid', extraRefs: [BOUNDARY_REF] }));
+  out.push(vector({ id: 'VN-034', category: 'expired', title: 'Boundary: invocation one second after exp (now == exp + 1)',
+    description: 'The first expired instant is exp + 1: now = exp + 1 -> expired.',
+    payload: inv(did(AGENT), [d1.cid]), signer: AGENT, proofs: [d1], now: INV_EXP + 1, expected: 'expired', extraRefs: [BOUNDARY_REF] }));
+
+  const dAtExp = dlg(OWNER, did(AGENT), '/filecoin-pay/usdfc/spend', 'dlg-owner-agent-at-exp', { exp: NOW });
+  out.push(vector({ id: 'VN-035', category: 'valid', title: 'Boundary: proof delegation at now == exp is still valid',
+    description: 'A delegation in prf with exp == now verifies (exp inclusive), so the invocation is valid at that instant.',
+    payload: inv(did(AGENT), [dAtExp.cid], { nonce: utf8ToBytes('synthetic-inv-nonce-boundary-01') }), signer: AGENT, proofs: [dAtExp], now: NOW, expected: 'valid', extraRefs: [BOUNDARY_REF] }));
+  out.push(vector({ id: 'VN-036', category: 'expired-proof', title: 'Boundary: proof delegation one second after exp (now == exp + 1)',
+    description: 'The same delegation as VN-035 evaluated at now = its exp + 1 -> proof_expired at prf[0].',
+    payload: inv(did(AGENT), [dAtExp.cid], { nonce: utf8ToBytes('synthetic-inv-nonce-boundary-01') }), signer: AGENT, proofs: [dAtExp], now: NOW + 1, expected: 'proof_expired', proofIndex: 0, extraRefs: [BOUNDARY_REF] }));
 
   return out;
 }

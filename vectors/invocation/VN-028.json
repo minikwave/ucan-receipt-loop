@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-028",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "policy",
   "title": "all: one element over the per-payee cap",

@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-017",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "policy",
   "title": "Spend limit: amount <= limit (1.5 of 2 USDFC) passes",

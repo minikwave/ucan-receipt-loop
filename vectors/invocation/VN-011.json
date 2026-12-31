@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-011",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "wrong-signer",
   "title": "Invocation iss = agent but signed by mallory",

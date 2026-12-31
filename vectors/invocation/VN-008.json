@@ -1,6 +1,6 @@
 {
   "vectorId": "VN-008",
-  "schemaVersion": "m1-invocation-0.2.0",
+  "schemaVersion": "m1-invocation-0.2.1",
   "synthetic": true,
   "category": "cmd-not-covered",
   "title": "Invoked cmd outside the delegated cmd",
